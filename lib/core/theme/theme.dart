@@ -15,6 +15,8 @@ class MaterialTheme {
       onSurfaceVariant: const Color(0xFF899691),
       secondaryContainer: const Color(0xFFE7F3EF),
       onSecondaryContainer: const Color(0xFF176B5B),
+      outline: const Color(0xFFE3E9E7),
+      error: const Color(0xFFD64545),
     );
 
     return ThemeData(
@@ -35,6 +37,10 @@ class MaterialTheme {
         backgroundColor: colors.surface,
         foregroundColor: colors.onSurface,
         centerTitle: false,
+      ),
+      inputDecorationTheme: const InputDecorationThemeData(
+        hintStyle: TextStyle(color: Color(0xFFB4BDBA)),
+        prefixIconColor: Color(0xFF7B8985),
       ),
     );
   }
