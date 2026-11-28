@@ -89,9 +89,6 @@ class _AppTextFieldState extends State<AppTextField> {
           onFieldSubmitted: (_) => widget.onSubmitted?.call(),
           decoration: InputDecoration(
             hintText: widget.hint,
-            hintStyle: (inputTheme.hintStyle ?? const TextStyle()).copyWith(
-              fontSize: 13,
-            ),
             filled: true,
             fillColor: colors.surfaceContainer,
             contentPadding: const EdgeInsets.symmetric(

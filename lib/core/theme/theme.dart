@@ -6,15 +6,17 @@ class MaterialTheme {
   final TextTheme textTheme;
 
   ThemeData light() {
+    const primary = Color(0xFF176B5B);
+
     final colors = ColorScheme.fromSeed(
-      seedColor: const Color(0xFF176B5B),
-      primary: const Color(0xFF176B5B),
+      seedColor: primary,
+      primary: primary,
       surface: const Color(0xFFF8FAF9),
       surfaceContainer: Colors.white,
       onSurface: const Color(0xFF20342F),
       onSurfaceVariant: const Color(0xFF899691),
       secondaryContainer: const Color(0xFFE7F3EF),
-      onSecondaryContainer: const Color(0xFF176B5B),
+      onSecondaryContainer: primary,
       outline: const Color(0xFFE3E9E7),
       error: const Color(0xFFD64545),
     );
@@ -39,7 +41,10 @@ class MaterialTheme {
         centerTitle: false,
       ),
       inputDecorationTheme: const InputDecorationThemeData(
-        hintStyle: TextStyle(color: Color(0xFFB4BDBA)),
+        hintStyle: TextStyle(
+          fontSize: 13,
+          color: Color(0xFFB4BDBA),
+        ),
         prefixIconColor: Color(0xFF7B8985),
       ),
     );

@@ -15,10 +15,7 @@ class SearchField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final inputTheme = theme.inputDecorationTheme;
-
+    final colors = Theme.of(context).colorScheme;
     final border = OutlineInputBorder(
       borderRadius: BorderRadius.circular(12),
       borderSide: BorderSide(color: colors.outline),
@@ -29,14 +26,7 @@ class SearchField extends StatelessWidget {
       onChanged: onChanged,
       decoration: InputDecoration(
         hintText: hint,
-        hintStyle: (inputTheme.hintStyle ?? const TextStyle()).copyWith(
-          fontSize: 13,
-        ),
-        prefixIcon: Icon(
-          Icons.search,
-          size: 20,
-          color: inputTheme.prefixIconColor,
-        ),
+        prefixIcon: const Icon(Icons.search, size: 20),
         filled: true,
         fillColor: colors.surfaceContainer,
         contentPadding: const EdgeInsets.symmetric(vertical: 12),
