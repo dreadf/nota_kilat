@@ -165,7 +165,17 @@ void main() {
       for (final button in tester.widgetList<ButtonStyleButton>(
         find.byWidgetPredicate((widget) => widget is FilledButton),
       )) {
-        expect(button.onPressed, isNull);
+        if (find
+            .descendant(
+              of: find.byWidget(button),
+              matching: find.text('Bagikan Nota'),
+            )
+            .evaluate()
+            .isNotEmpty) {
+          expect(button.onPressed, isNotNull);
+        } else {
+          expect(button.onPressed, isNull);
+        }
       }
       expect(tester.takeException(), isNull);
     });

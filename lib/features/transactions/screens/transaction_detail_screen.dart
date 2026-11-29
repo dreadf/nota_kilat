@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:printing/printing.dart';
 
 import '../../../core/services/service_exception.dart';
 import '../../../core/utils/formatters.dart';
@@ -8,6 +10,7 @@ import '../../../core/widgets/error_view.dart';
 import '../../../core/widgets/loading_view.dart';
 import '../../profile/services/profile_service.dart';
 import '../models/transaction.dart';
+import '../services/invoice_pdf_service.dart';
 import '../services/transaction_service.dart';
 import '../widgets/transaction_invoice.dart';
 
@@ -17,11 +20,13 @@ class TransactionDetailScreen extends StatefulWidget {
     required this.transactionId,
     this.service = const TransactionService(),
     this.profileService = const ProfileService(),
+    this.pdfService = const InvoicePdfService(),
   });
 
   final String transactionId;
   final TransactionService service;
   final ProfileService profileService;
+  final InvoicePdfService pdfService;
 
   @override
   State<TransactionDetailScreen> createState() =>
@@ -30,6 +35,8 @@ class TransactionDetailScreen extends StatefulWidget {
 
 class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
   late Future<Transaction?> _future;
+  final _shareButtonKey = GlobalKey();
+  bool _sharing = false;
 
   @override
   void initState() {
@@ -51,6 +58,52 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
       if (missingMessages.contains(error.message)) return null;
       rethrow;
     }
+  }
+
+  Future<void> _shareInvoice(Transaction transaction) async {
+    if (_sharing) return;
+    final box =
+        _shareButtonKey.currentContext?.findRenderObject() as RenderBox?;
+    final bounds = box != null && box.hasSize
+        ? box.localToGlobal(Offset.zero) & box.size
+        : null;
+    setState(() => _sharing = true);
+    try {
+      final business = widget.profileService.current();
+      final font = await rootBundle.load('assets/fonts/PlusJakartaSans.ttf');
+      if (!mounted) return;
+      final bytes = await widget.pdfService.generate(
+        transaction: transaction,
+        businessName: business?.namaUsaha ?? 'NotaKilat',
+        businessPhone: business?.noWa,
+        businessAddress: business?.alamatUsaha,
+        fontData: font,
+      );
+      if (!mounted) return;
+      final number = transaction.nomor.replaceAll(
+        RegExp(r'[^a-zA-Z0-9_-]'),
+        '_',
+      );
+      final shared = await Printing.sharePdf(
+        bytes: bytes,
+        filename: 'nota-$number.pdf',
+        bounds: bounds,
+      );
+      if (!shared) _showShareError();
+    } catch (_) {
+      _showShareError();
+    } finally {
+      if (mounted) setState(() => _sharing = false);
+    }
+  }
+
+  void _showShareError() {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Nota belum berhasil dibagikan. Silakan coba lagi.'),
+      ),
+    );
   }
 
   void _reload() {
@@ -246,10 +299,19 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
           children: [
             Expanded(
               child: FilledButton.tonalIcon(
-                onPressed: null,
-                icon: const Icon(Icons.share_outlined, size: 18),
+                key: _shareButtonKey,
+                onPressed: _sharing ? null : () => _shareInvoice(transaction),
+                icon: _sharing
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.share_outlined, size: 18),
                 label: const Text('Bagikan Nota', textAlign: TextAlign.center),
                 style: FilledButton.styleFrom(
+                  backgroundColor: colors.secondaryContainer,
+                  foregroundColor: colors.primary,
                   disabledBackgroundColor: colors.secondaryContainer,
                   disabledForegroundColor: colors.primary.withValues(
                     alpha: 0.5,
