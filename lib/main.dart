@@ -9,6 +9,9 @@ import 'features/auth/screens/splash_screen.dart';
 import 'features/customers/screens/customer_list_screen.dart';
 import 'features/dashboard/screens/dashboard_screen.dart';
 import 'features/products/screens/product_list_screen.dart';
+import 'features/profile/models/business_profile.dart';
+import 'features/profile/screens/profile_screen.dart';
+import 'features/profile/services/profile_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -23,7 +26,7 @@ Future<void> main() async {
         AppRoutes.splash: (_) => const SplashScreen(),
         AppRoutes.login: (_) => const LoginScreen(),
         AppRoutes.register: (_) => const RegisterScreen(),
-        // AppRoutes.profile: (_) => const ProfileScreen(),
+        AppRoutes.profile: (_) => const ProfileScreen(),
         // AppRoutes.createProduct: (_) => const ProductFormScreen(),
         // AppRoutes.productDetail: (_) => const ProductDetailScreen(),
         // AppRoutes.editProduct: (_) => const ProductFormScreen(),
@@ -34,15 +37,17 @@ Future<void> main() async {
         // AppRoutes.transactionDetail: (_) => const TransactionDetailScreen(),
       },
       tabBuilders: {
-        MainTab.dashboard: (_) {
-          final name = supabase.auth.currentUser?.userMetadata?['nama_usaha'];
-
-          return DashboardScreen(
-            businessName: name is String && name.trim().isNotEmpty
-                ? name.trim()
-                : 'Dashboard',
-          );
-        },
+        // Nama usaha ikut berubah setelah disimpan di layar Profil.
+        MainTab.dashboard: (_) => StreamBuilder<BusinessProfile?>(
+          stream: const ProfileService().watch(),
+          initialData: const ProfileService().current(),
+          builder: (context, snapshot) {
+            final name = snapshot.data?.namaUsaha ?? '';
+            return DashboardScreen(
+              businessName: name.isNotEmpty ? name : 'Dashboard',
+            );
+          },
+        ),
         // MainTab.transactions: (_) => const TransactionListScreen(),
         MainTab.customers: (_) => const CustomerListScreen(),
         MainTab.products: (_) => const ProductListScreen(),
