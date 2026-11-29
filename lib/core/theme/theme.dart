@@ -17,8 +17,12 @@ class MaterialTheme {
       onSurfaceVariant: const Color(0xFF899691),
       secondaryContainer: const Color(0xFFE7F3EF),
       onSecondaryContainer: primary,
+      tertiaryContainer: const Color(0xFFFFF4D9),
+      onTertiaryContainer: const Color(0xFF9A6500),
       outline: const Color(0xFFE3E9E7),
       error: const Color(0xFFD64545),
+      errorContainer: const Color(0xFFFFF0EF),
+      onErrorContainer: const Color(0xFFC8423A),
     );
 
     return ThemeData(
