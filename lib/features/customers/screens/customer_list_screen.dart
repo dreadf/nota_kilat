@@ -34,6 +34,17 @@ class _CustomerListScreenState extends State<CustomerListScreen> {
     setState(() => _future = widget.service.getCustomers());
   }
 
+  Future<void> _openCreateCustomer() async {
+    final saved = await Navigator.pushNamed<bool>(
+      context,
+      AppRoutes.createCustomer,
+    );
+
+    if (saved == true && mounted) {
+      _reload();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -108,10 +119,7 @@ class _CustomerListScreenState extends State<CustomerListScreen> {
                       style: const TextStyle(color: _muted, fontSize: 12),
                     ),
                     TextButton(
-                      onPressed: () => Navigator.pushNamed(
-                        context,
-                        AppRoutes.createCustomer,
-                      ),
+                      onPressed: _openCreateCustomer,
                       child: const Text(
                         '+ Tambah Pelanggan',
                         style: TextStyle(
@@ -140,11 +148,17 @@ class _CustomerListScreenState extends State<CustomerListScreen> {
                         separatorBuilder: (_, _) => const SizedBox(height: 10),
                         itemBuilder: (context, i) => CustomerCard(
                           customer: shown[i],
-                          onTap: () => Navigator.pushNamed(
-                            context,
-                            AppRoutes.customerDetail,
-                            arguments: shown[i],
-                          ),
+                          onTap: () async {
+                            final changed = await Navigator.pushNamed<bool>(
+                              context,
+                              AppRoutes.customerDetail,
+                              arguments: shown[i],
+                            );
+
+                            if (changed == true && mounted) {
+                              _reload();
+                            }
+                          },
                         ),
                       ),
               ),
