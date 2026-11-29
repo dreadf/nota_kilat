@@ -8,6 +8,9 @@ import 'features/auth/screens/register_screen.dart';
 import 'features/auth/screens/splash_screen.dart';
 import 'features/customers/screens/customer_list_screen.dart';
 import 'features/dashboard/screens/dashboard_screen.dart';
+import 'features/products/models/product.dart';
+import 'features/products/screens/product_detail_screen.dart';
+import 'features/products/screens/product_form_screen.dart';
 import 'features/products/screens/product_list_screen.dart';
 import 'features/profile/models/business_profile.dart';
 import 'features/profile/screens/profile_screen.dart';
@@ -27,9 +30,13 @@ Future<void> main() async {
         AppRoutes.login: (_) => const LoginScreen(),
         AppRoutes.register: (_) => const RegisterScreen(),
         AppRoutes.profile: (_) => const ProfileScreen(),
-        // AppRoutes.createProduct: (_) => const ProductFormScreen(),
-        // AppRoutes.productDetail: (_) => const ProductDetailScreen(),
-        // AppRoutes.editProduct: (_) => const ProductFormScreen(),
+        AppRoutes.createProduct: (_) => const ProductFormScreen(),
+        AppRoutes.productDetail: (context) => ProductDetailScreen(
+          product: ModalRoute.of(context)!.settings.arguments! as Product,
+        ),
+        AppRoutes.editProduct: (context) => ProductFormScreen(
+          product: ModalRoute.of(context)!.settings.arguments as Product?,
+        ),
         // AppRoutes.createCustomer: (_) => const CustomerFormScreen(),
         // AppRoutes.customerDetail: (_) => const CustomerDetailScreen(),
         // AppRoutes.editCustomer: (_) => const CustomerFormScreen(),
