@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../core/utils/validators.dart';
-import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/app_text_field.dart';
 import '../models/customer.dart';
 import '../services/customer_service.dart';
@@ -81,7 +80,7 @@ class _CustomerFormScreenState extends State<CustomerFormScreen> {
                 ? 'Data pelanggan berhasil diperbarui'
                 : 'Pelanggan berhasil ditambahkan',
           ),
-          backgroundColor: AppColors.primary,
+          backgroundColor: Theme.of(context).colorScheme.primary,
         ),
       );
 
@@ -158,9 +157,9 @@ class _CustomerFormScreenState extends State<CustomerFormScreen> {
             child: OutlinedButton(
               onPressed: _isSaving ? null : () => Navigator.pop(context),
               style: OutlinedButton.styleFrom(
-                foregroundColor: AppColors.textPrimary,
+                foregroundColor: Theme.of(context).colorScheme.onSurface,
                 backgroundColor: Colors.white,
-                side: const BorderSide(color: AppColors.inputBorder),
+                side: BorderSide(color: Theme.of(context).colorScheme.outline),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(20),
                 ),
@@ -179,7 +178,7 @@ class _CustomerFormScreenState extends State<CustomerFormScreen> {
             child: ElevatedButton(
               onPressed: _isSaving ? null : _saveCustomer,
               style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary,
+                backgroundColor: Theme.of(context).colorScheme.primary,
                 foregroundColor: Colors.white,
                 elevation: 4,
                 shape: RoundedRectangleBorder(
@@ -212,10 +211,10 @@ class _CustomerFormScreenState extends State<CustomerFormScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       appBar: AppBar(
-        backgroundColor: AppColors.background,
-        surfaceTintColor: AppColors.background,
+        backgroundColor: Theme.of(context).colorScheme.surface,
+        surfaceTintColor: Theme.of(context).colorScheme.surface,
         elevation: 0,
         automaticallyImplyLeading: false,
         toolbarHeight: 100,
@@ -238,9 +237,9 @@ class _CustomerFormScreenState extends State<CustomerFormScreen> {
               ),
               child: IconButton(
                 onPressed: () => Navigator.pop(context),
-                icon: const Icon(
+                icon: Icon(
                   Icons.arrow_back_ios_new,
-                  color: AppColors.textPrimary,
+                  color: Theme.of(context).colorScheme.onSurface,
                   size: 22,
                 ),
               ),

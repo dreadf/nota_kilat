@@ -7,6 +7,7 @@ import '../../../core/widgets/app_text_field.dart';
 import '../../../core/widgets/confirm_delete_dialog.dart';
 import '../../../core/widgets/error_view.dart';
 import '../../../core/widgets/primary_button.dart';
+import '../../auth/widgets/auth_widgets.dart';
 import '../models/business_profile.dart';
 import '../services/profile_service.dart';
 import '../widgets/change_password_dialog.dart';
@@ -104,9 +105,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
       await _service.signOut();
       if (!mounted) return;
       // Hapus semua halaman sebelumnya agar tombol Back tidak kembali ke Dashboard.
-      Navigator.of(
-        context,
-      ).pushNamedAndRemoveUntil(AppRoutes.login, (_) => false);
+      Navigator.of(context)
+          .pushNamedAndRemoveUntil(AppRoutes.login, (_) => false);
     } on ServiceException catch (e) {
       if (!mounted) return;
       setState(() => _signingOut = false);
@@ -115,9 +115,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   void _goToLogin() {
-    Navigator.of(
-      context,
-    ).pushNamedAndRemoveUntil(AppRoutes.login, (_) => false);
+    Navigator.of(context)
+        .pushNamedAndRemoveUntil(AppRoutes.login, (_) => false);
   }
 
   @override

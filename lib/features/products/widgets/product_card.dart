@@ -1,18 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 
+import '../../../core/utils/formatters.dart';
 import '../models/product.dart';
 
-const _green = Color(0xFF176B5B);
-const _ink = Color(0xFF20342F);
-const _muted = Color(0xFF7B8985);
-
-final _rupiah = NumberFormat.currency(
-  locale: 'id_ID',
-  symbol: 'Rp',
-  decimalDigits: 0,
-);
-
+/// Kartu produk di layar Daftar Produk.
 class ProductCard extends StatelessWidget {
   const ProductCard({super.key, required this.product, this.onTap});
 
@@ -21,8 +12,11 @@ class ProductCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
     return Material(
-      color: Colors.white,
+      color: colors.surfaceContainer,
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
         borderRadius: BorderRadius.circular(14),
@@ -31,7 +25,7 @@ class ProductCard extends StatelessWidget {
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: const Color(0xFFE8EEEC)),
+            border: Border.all(color: colors.outline),
           ),
           child: Row(
             children: [
@@ -39,10 +33,13 @@ class ProductCard extends StatelessWidget {
                 width: 44,
                 height: 44,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFE7F3EF),
+                  color: colors.secondaryContainer,
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: const Icon(Icons.inventory_2_outlined, color: _green),
+                child: Icon(
+                  Icons.inventory_2_outlined,
+                  color: colors.onSecondaryContainer,
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -56,10 +53,8 @@ class ProductCard extends StatelessWidget {
                             product.nama,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: _ink,
+                            style: theme.textTheme.bodyMedium?.copyWith(
                               fontWeight: FontWeight.w600,
-                              fontSize: 14,
                             ),
                           ),
                         ),
@@ -71,22 +66,24 @@ class ProductCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      _rupiah.format(product.harga),
-                      style: const TextStyle(
-                        color: _green,
+                      formatRupiah(product.harga),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colors.primary,
                         fontWeight: FontWeight.w700,
-                        fontSize: 13,
                       ),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       'Stok tersedia: ${product.stok}',
-                      style: const TextStyle(color: _muted, fontSize: 11),
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: colors.onSurfaceVariant,
+                        fontWeight: FontWeight.w500,
+                      ),
                     ),
                   ],
                 ),
               ),
-              const Icon(Icons.chevron_right, color: _muted),
+              Icon(Icons.chevron_right, color: colors.onSurfaceVariant),
             ],
           ),
         ),
@@ -100,18 +97,19 @@ class _HabisBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       decoration: BoxDecoration(
-        color: const Color(0xFFFDECEC),
+        color: colors.errorContainer,
         borderRadius: BorderRadius.circular(6),
       ),
-      child: const Text(
+      child: Text(
         'Habis',
-        style: TextStyle(
-          color: Color(0xFFD64545),
-          fontSize: 10,
-          fontWeight: FontWeight.w600,
+        style: theme.textTheme.labelSmall?.copyWith(
+          color: colors.onErrorContainer,
         ),
       ),
     );

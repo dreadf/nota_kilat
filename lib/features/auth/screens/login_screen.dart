@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/routing/app_routes.dart';
-import '../auth_validators.dart';
+import '../../../core/services/service_exception.dart';
+import '../../../core/utils/validators.dart';
+import '../../../core/widgets/app_text_field.dart';
+import '../../../core/widgets/primary_button.dart';
 import '../services/auth_service.dart';
 import '../widgets/auth_widgets.dart';
 
@@ -38,7 +41,7 @@ class _LoginScreenState extends State<LoginScreen> {
       await _auth.signIn(email: _email.text, password: _password.text);
       if (!mounted) return;
       Navigator.of(context).pushReplacementNamed(AppRoutes.dashboard);
-    } on AuthFailure catch (e) {
+    } on ServiceException catch (e) {
       if (!mounted) return;
       setState(() {
         _error = e.message;
@@ -68,25 +71,23 @@ class _LoginScreenState extends State<LoginScreen> {
                       subtitle: 'Masuk untuk melanjutkan ke ruang usahamu.',
                     ),
                     const SizedBox(height: 24),
-                    AuthTextField(
+                    AppTextField(
                       label: 'Email',
                       controller: _email,
                       hint: 'nama@email.com',
                       keyboardType: TextInputType.emailAddress,
-                      autofillHints: const [AutofillHints.email],
                       enabled: !_loading,
-                      validator: AuthValidators.email,
+                      validator: AppValidators.validateEmail,
                     ),
                     const SizedBox(height: 16),
-                    AuthTextField(
+                    AppTextField(
                       label: 'Password',
                       controller: _password,
                       hint: 'Minimal 6 karakter',
                       obscure: true,
                       textInputAction: TextInputAction.done,
-                      autofillHints: const [AutofillHints.password],
                       enabled: !_loading,
-                      validator: AuthValidators.password,
+                      validator: AppValidators.validatePassword,
                       onSubmitted: _submit,
                     ),
                     if (_error != null) ...[
@@ -94,7 +95,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       AuthErrorBanner(message: _error!),
                     ],
                     const SizedBox(height: 24),
-                    AuthPrimaryButton(
+                    PrimaryButton(
                       label: 'Masuk',
                       loading: _loading,
                       onPressed: _submit,

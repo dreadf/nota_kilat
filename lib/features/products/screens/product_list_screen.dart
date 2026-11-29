@@ -1,13 +1,15 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/routing/app_routes.dart';
+import '../../../core/widgets/empty_view.dart';
+import '../../../core/widgets/error_view.dart';
+import '../../../core/widgets/loading_view.dart';
+import '../../../core/widgets/search_field.dart';
 import '../models/product.dart';
 import '../services/product_service.dart';
 import '../widgets/product_card.dart';
 
-const _green = Color(0xFF176B5B);
-const _muted = Color(0xFF7B8985);
-
+/// Tab Produk: daftar produk dengan pencarian.
 class ProductListScreen extends StatefulWidget {
   const ProductListScreen({super.key, this.service = const ProductService()});
 
@@ -31,39 +33,51 @@ class _ProductListScreenState extends State<ProductListScreen> {
     setState(() => _future = widget.service.getProducts());
   }
 
+  /// Membuka layar lain, lalu memuat ulang daftar saat kembali
+  /// (produk bisa saja baru ditambah, diubah, atau dihapus).
+  Future<void> _open(String route, {Object? arguments}) async {
+    await Navigator.pushNamed(context, route, arguments: arguments);
+    if (mounted) _reload();
+  }
+
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAF9),
       appBar: AppBar(
         automaticallyImplyLeading: false,
-        title: const Text(
+        title: Text(
           'Produk',
-          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
+          style: theme.textTheme.titleLarge?.copyWith(
+            fontWeight: FontWeight.w700,
+          ),
         ),
       ),
       body: FutureBuilder<List<Product>>(
         future: _future,
         builder: (context, snapshot) {
           if (snapshot.connectionState != ConnectionState.done) {
-            return const Center(child: CircularProgressIndicator());
+            return const LoadingView(message: 'Memuat produk...');
           }
           if (snapshot.hasError) {
-            return Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Text('Gagal memuat produk'),
-                  const SizedBox(height: 8),
-                  OutlinedButton(
-                    onPressed: _reload,
-                    child: const Text('Coba lagi'),
-                  ),
-                ],
-              ),
+            return ErrorView(
+              message: snapshot.error.toString(),
+              onRetry: _reload,
             );
           }
+
           final all = snapshot.data ?? const <Product>[];
+          if (all.isEmpty) {
+            return EmptyView(
+              icon: Icons.inventory_2_outlined,
+              title: 'Belum ada produk',
+              message: 'Tambahkan produk pertamamu untuk mulai mencatat stok.',
+              actionLabel: 'Tambah Produk',
+              onAction: () => _open(AppRoutes.createProduct),
+            );
+          }
+
           final q = _query.trim().toLowerCase();
           final shown = q.isEmpty
               ? all
@@ -73,23 +87,9 @@ class _ProductListScreenState extends State<ProductListScreen> {
             children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-                child: TextField(
+                child: SearchField(
+                  hint: 'Cari nama produk...',
                   onChanged: (v) => setState(() => _query = v),
-                  decoration: InputDecoration(
-                    hintText: 'Cari nama produk...',
-                    prefixIcon: const Icon(Icons.search, size: 20),
-                    filled: true,
-                    fillColor: Colors.white,
-                    contentPadding: const EdgeInsets.symmetric(vertical: 10),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: const BorderSide(color: Color(0xFFE8EEEC)),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: const BorderSide(color: Color(0xFFE8EEEC)),
-                    ),
-                  ),
                 ),
               ),
               Padding(
@@ -99,19 +99,17 @@ class _ProductListScreenState extends State<ProductListScreen> {
                   children: [
                     Text(
                       '${shown.length} produk',
-                      style: const TextStyle(color: _muted, fontSize: 12),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
                     ),
                     TextButton(
-                      onPressed: () => Navigator.pushNamed(
-                        context,
-                        AppRoutes.createProduct,
-                      ),
-                      child: const Text(
+                      onPressed: () => _open(AppRoutes.createProduct),
+                      child: Text(
                         '+ Tambah Produk',
-                        style: TextStyle(
-                          color: _green,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.primary,
                           fontWeight: FontWeight.w600,
-                          fontSize: 12,
                         ),
                       ),
                     ),
@@ -122,10 +120,10 @@ class _ProductListScreenState extends State<ProductListScreen> {
                 child: shown.isEmpty
                     ? Center(
                         child: Text(
-                          all.isEmpty
-                              ? 'Belum ada produk'
-                              : 'Produk tidak ditemukan',
-                          style: const TextStyle(color: _muted),
+                          'Produk tidak ditemukan',
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
                         ),
                       )
                     : ListView.separated(
@@ -134,8 +132,7 @@ class _ProductListScreenState extends State<ProductListScreen> {
                         separatorBuilder: (_, _) => const SizedBox(height: 10),
                         itemBuilder: (context, i) => ProductCard(
                           product: shown[i],
-                          onTap: () => Navigator.pushNamed(
-                            context,
+                          onTap: () => _open(
                             AppRoutes.productDetail,
                             arguments: shown[i],
                           ),

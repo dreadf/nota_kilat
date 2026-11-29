@@ -2,6 +2,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/services/service_exception.dart';
 import '../../../core/services/supabase_client.dart';
+import '../../auth/services/auth_service.dart';
 import '../models/business_profile.dart';
 
 /// Baca dan ubah profil usaha, ubah password, dan logout.
@@ -42,9 +43,7 @@ class ProfileService {
       );
       final user = res.user;
       if (user == null) {
-        throw const ServiceException(
-          'Sesi login berakhir. Silakan masuk lagi.',
-        );
+        throw const ServiceException('Sesi login berakhir. Silakan masuk lagi.');
       }
       return BusinessProfile.fromUser(user);
     });
@@ -71,7 +70,7 @@ class ProfileService {
     } on ServiceException {
       rethrow;
     } on AuthException catch (e) {
-      throw ServiceException(e.message);
+      throw ServiceException(translateAuthError(e));
     } catch (_) {
       throw const ServiceException(
         'Tidak dapat terhubung. Periksa koneksi internet.',
