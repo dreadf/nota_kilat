@@ -1,0 +1,700 @@
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+
+import '../../../core/utils/discount_calculator.dart';
+import '../../../core/widgets/app_text_field.dart';
+import '../../../core/widgets/money_text_field.dart';
+import '../../../core/widgets/primary_button.dart';
+import '../../customers/models/customer.dart';
+import '../../customers/services/customer_service.dart';
+import '../../products/models/product.dart';
+import '../../products/services/product_service.dart';
+import '../models/transaction_item.dart';
+import '../services/transaction_service.dart';
+
+class CreateTransactionScreen extends StatefulWidget {
+  const CreateTransactionScreen({super.key});
+
+  @override
+  State<CreateTransactionScreen> createState() =>
+      _CreateTransactionScreenState();
+}
+
+class _CreateTransactionScreenState extends State<CreateTransactionScreen> {
+  static const _customerService = CustomerService();
+  static const _productService = ProductService();
+  static const _transactionService = TransactionService();
+
+  final _formKey = GlobalKey<FormState>();
+  final _discountController = TextEditingController(text: '0');
+  final _dpController = TextEditingController(text: '0');
+  final _noteController = TextEditingController();
+
+  List<Customer> _customers = [];
+  List<Product> _products = [];
+  final Map<String, int> _quantities = {};
+
+  String? _customerId;
+  DateTime _date = DateUtils.dateOnly(DateTime.now());
+  DateTime? _dueDate;
+  DiscountType _discountType = DiscountType.rupiah;
+
+  bool _loadingData = true;
+  bool _saving = false;
+  String? _loadError;
+
+  final _currencyFormat = NumberFormat.currency(
+    locale: 'id_ID',
+    symbol: 'Rp ',
+    decimalDigits: 0,
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _loadData();
+  }
+
+  @override
+  void dispose() {
+    _discountController.dispose();
+    _dpController.dispose();
+    _noteController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadData() async {
+    try {
+      final results = await Future.wait([
+        _customerService.getCustomers(),
+        _productService.getProducts(),
+      ]);
+
+      if (!mounted) return;
+
+      setState(() {
+        _customers = results[0] as List<Customer>;
+        _products = results[1] as List<Product>;
+        _loadingData = false;
+        _loadError = null;
+      });
+    } catch (error) {
+      if (!mounted) return;
+
+      setState(() {
+        _loadingData = false;
+        _loadError = error.toString();
+      });
+    }
+  }
+
+  List<Product> get _selectedProducts => _products
+      .where((product) => (_quantities[product.id] ?? 0) > 0)
+      .toList();
+
+  int get _subtotal => _selectedProducts.fold<int>(
+    0,
+    (total, product) =>
+        total + product.harga * (_quantities[product.id] ?? 0),
+  );
+
+  int get _discountValue => MoneyTextField.parse(_discountController.text);
+
+  int get _discountRupiah => DiscountCalculator.toRupiah(
+    subtotal: _subtotal,
+    type: _discountType,
+    value: _discountValue,
+  );
+
+  int get _total => _subtotal - _discountRupiah;
+
+  int get _dp => MoneyTextField.parse(_dpController.text);
+
+  String? get _discountError => DiscountCalculator.validate(
+    subtotal: _subtotal,
+    type: _discountType,
+    value: _discountValue,
+  );
+
+  void _changeQuantity(Product product, int change) {
+    final current = _quantities[product.id] ?? 0;
+    final next = (current + change).clamp(0, product.stok);
+
+    setState(() {
+      if (next == 0) {
+        _quantities.remove(product.id);
+      } else {
+        _quantities[product.id] = next;
+      }
+    });
+  }
+
+  Future<DateTime?> _pickDate(DateTime initialDate) {
+    final today = DateUtils.dateOnly(DateTime.now());
+
+    return showDatePicker(
+      context: context,
+      initialDate: initialDate.isBefore(today) ? today : initialDate,
+      firstDate: today,
+      lastDate: DateTime(today.year + 5),
+    );
+  }
+
+  Future<void> _selectTransactionDate() async {
+    final selected = await _pickDate(_date);
+    if (selected == null || !mounted) return;
+
+    setState(() {
+      _date = DateUtils.dateOnly(selected);
+
+      if (_dueDate != null && _dueDate!.isBefore(_date)) {
+        _dueDate = null;
+      }
+    });
+  }
+
+  Future<void> _selectDueDate() async {
+    final selected = await _pickDate(_dueDate ?? _date);
+    if (selected == null || !mounted) return;
+
+    setState(() => _dueDate = DateUtils.dateOnly(selected));
+  }
+
+  String _formatDate(DateTime date) {
+    return DateFormat('d MMMM yyyy', 'id_ID').format(date);
+  }
+
+  Future<void> _save() async {
+    FocusScope.of(context).unfocus();
+
+    if (!_formKey.currentState!.validate()) return;
+
+    if (_customerId == null) {
+      _showMessage('Pilih pelanggan terlebih dahulu');
+      return;
+    }
+
+    if (_selectedProducts.isEmpty) {
+      _showMessage('Tambahkan minimal satu produk');
+      return;
+    }
+
+    if (_discountError != null) {
+      _showMessage(_discountError!);
+      return;
+    }
+
+    if (_dp < 0 || _dp > _total) {
+      _showMessage('DP tidak boleh melebihi total transaksi');
+      return;
+    }
+
+    setState(() => _saving = true);
+
+    try {
+      await _transactionService.createTransaction(
+        customerId: _customerId!,
+        items: _selectedProducts
+            .map(
+              (product) => NewTransactionItem(
+                productId: product.id,
+                qty: _quantities[product.id]!,
+              ),
+            )
+            .toList(),
+        tanggal: _date,
+        dueDate: _dueDate,
+        diskon: _discountRupiah,
+        dp: _dp,
+        catatan: _noteController.text,
+      );
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Transaksi berhasil disimpan')),
+      );
+      Navigator.pop(context, true);
+    } catch (error) {
+      if (!mounted) return;
+      _showMessage(error.toString());
+    } finally {
+      if (mounted) {
+        setState(() => _saving = false);
+      }
+    }
+  }
+
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Buat Transaksi')),
+      body: _loadingData
+          ? const Center(child: CircularProgressIndicator())
+          : _loadError != null
+          ? _LoadError(
+              message: _loadError!,
+              onRetry: () {
+                setState(() {
+                  _loadingData = true;
+                  _loadError = null;
+                });
+                _loadData();
+              },
+            )
+          : Form(
+              key: _formKey,
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+                children: [
+                  const _SectionTitle(title: 'Informasi Transaksi'),
+                  const SizedBox(height: 16),
+                  _customerField(theme, colors),
+                  const SizedBox(height: 16),
+                  _dateField(
+                    label: 'Tanggal Transaksi',
+                    value: _formatDate(_date),
+                    onTap: _selectTransactionDate,
+                  ),
+                  const SizedBox(height: 16),
+                  _dateField(
+                    label: 'Jatuh Tempo (opsional)',
+                    value: _dueDate == null
+                        ? 'Pilih tanggal'
+                        : _formatDate(_dueDate!),
+                    onTap: _selectDueDate,
+                    onClear: _dueDate == null
+                        ? null
+                        : () => setState(() => _dueDate = null),
+                  ),
+                  const SizedBox(height: 24),
+                  const _SectionTitle(title: 'Produk'),
+                  const SizedBox(height: 12),
+                  if (_products.isEmpty)
+                    const _InfoCard(
+                      message: 'Belum ada produk yang bisa dipilih.',
+                    )
+                  else
+                    ..._products.map(_productTile),
+                  const SizedBox(height: 24),
+                  const _SectionTitle(title: 'Diskon dan Pembayaran'),
+                  const SizedBox(height: 16),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: _discountTypeField()),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        flex: 2,
+                        child: MoneyTextField(
+                          label: 'Nilai Diskon',
+                          controller: _discountController,
+                          hint: '0',
+                          textInputAction: TextInputAction.done,
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (_discountError != null) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      _discountError!,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colors.error,
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 16),
+                  MoneyTextField(
+                    label: 'Uang Muka (DP)',
+                    controller: _dpController,
+                    hint: '0',
+                    textInputAction: TextInputAction.done,
+                  ),
+                  const SizedBox(height: 16),
+                  AppTextField(
+                    label: 'Catatan (opsional)',
+                    controller: _noteController,
+                    hint: 'Tambahkan catatan transaksi',
+                    maxLines: 3,
+                    textInputAction: TextInputAction.newline,
+                  ),
+                  const SizedBox(height: 20),
+                  _summaryCard(theme, colors),
+                  const SizedBox(height: 20),
+                  PrimaryButton(
+                    label: 'Simpan Transaksi',
+                    loading: _saving,
+                    onPressed: _save,
+                  ),
+                ],
+              ),
+            ),
+    );
+  }
+
+  Widget _customerField(ThemeData theme, ColorScheme colors) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Pelanggan',
+          style: theme.textTheme.labelMedium?.copyWith(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: colors.onSurface,
+          ),
+        ),
+        const SizedBox(height: 6),
+        DropdownButtonFormField<String>(
+          initialValue: _customerId,
+          isExpanded: true,
+          decoration: _decoration(theme, colors, 'Pilih pelanggan'),
+          items: _customers
+              .map(
+                (customer) => DropdownMenuItem(
+                  value: customer.id,
+                  child: Text(
+                    '${customer.nama} · ${customer.noWa}',
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              )
+              .toList(),
+          onChanged: _saving
+              ? null
+              : (value) => setState(() => _customerId = value),
+          validator: (value) =>
+              value == null ? 'Pilih pelanggan terlebih dahulu' : null,
+        ),
+      ],
+    );
+  }
+
+  Widget _discountTypeField() {
+    final theme = Theme.of(context);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Jenis Diskon',
+          style: theme.textTheme.labelMedium?.copyWith(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: 6),
+        DropdownButtonFormField<DiscountType>(
+          initialValue: _discountType,
+          decoration: _decoration(theme, theme.colorScheme, ''),
+          items: const [
+            DropdownMenuItem(
+              value: DiscountType.rupiah,
+              child: Text('Rupiah'),
+            ),
+            DropdownMenuItem(
+              value: DiscountType.percent,
+              child: Text('Persen'),
+            ),
+          ],
+          onChanged: _saving
+              ? null
+              : (value) {
+                  if (value != null) {
+                    setState(() => _discountType = value);
+                  }
+                },
+        ),
+      ],
+    );
+  }
+
+  InputDecoration _decoration(
+    ThemeData theme,
+    ColorScheme colors,
+    String hint,
+  ) {
+    final border = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(12),
+      borderSide: BorderSide(color: colors.outline),
+    );
+
+    return InputDecoration(
+      hintText: hint.isEmpty ? null : hint,
+      filled: true,
+      fillColor: colors.surfaceContainer,
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: 14,
+        vertical: 14,
+      ),
+      border: border,
+      enabledBorder: border,
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: BorderSide(color: colors.primary),
+      ),
+    );
+  }
+
+  Widget _dateField({
+    required String label,
+    required String value,
+    required VoidCallback onTap,
+    VoidCallback? onClear,
+  }) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: theme.textTheme.labelMedium?.copyWith(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: 6),
+        InkWell(
+          onTap: _saving ? null : onTap,
+          borderRadius: BorderRadius.circular(12),
+          child: InputDecorator(
+            decoration: _decoration(theme, colors, '').copyWith(
+              suffixIcon: onClear == null
+                  ? const Icon(Icons.calendar_month_outlined)
+                  : IconButton(
+                      tooltip: 'Hapus tanggal jatuh tempo',
+                      onPressed: _saving ? null : onClear,
+                      icon: const Icon(Icons.close),
+                    ),
+            ),
+            child: Text(
+              value,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: value == 'Pilih tanggal'
+                    ? colors.onSurfaceVariant
+                    : colors.onSurface,
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _productTile(Product product) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final quantity = _quantities[product.id] ?? 0;
+    final isOutOfStock = product.stok <= 0;
+
+    return Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      color: colors.surfaceContainer,
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: colors.outline),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    product.nama,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '${_currencyFormat.format(product.harga)} · Stok ${product.stok}',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            IconButton(
+              onPressed: quantity == 0 || _saving
+                  ? null
+                  : () => _changeQuantity(product, -1),
+              icon: const Icon(Icons.remove_circle_outline),
+              color: colors.primary,
+            ),
+            SizedBox(
+              width: 24,
+              child: Text(
+                '$quantity',
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            IconButton(
+              onPressed: isOutOfStock || quantity >= product.stok || _saving
+                  ? null
+                  : () => _changeQuantity(product, 1),
+              icon: const Icon(Icons.add_circle_outline),
+              color: isOutOfStock ? colors.onSurfaceVariant : colors.primary,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _summaryCard(ThemeData theme, ColorScheme colors) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: colors.secondaryContainer,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        children: [
+          _summaryRow('Subtotal', _currencyFormat.format(_subtotal), theme),
+          const SizedBox(height: 10),
+          _summaryRow(
+            'Diskon',
+            '− ${_currencyFormat.format(_discountRupiah)}',
+            theme,
+          ),
+          const Divider(height: 24),
+          _summaryRow(
+            'Total',
+            _currencyFormat.format(_total),
+            theme,
+            emphasize: true,
+          ),
+          const SizedBox(height: 10),
+          _summaryRow(
+            'Sisa Pembayaran',
+            _currencyFormat.format((_total - _dp).clamp(0, _total)),
+            theme,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _summaryRow(
+    String label,
+    String value,
+    ThemeData theme, {
+    bool emphasize = false,
+  }) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(
+          label,
+          style: emphasize
+              ? theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                )
+              : theme.textTheme.bodyMedium,
+        ),
+        Text(
+          value,
+          style: emphasize
+              ? theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: theme.colorScheme.primary,
+                )
+              : theme.textTheme.bodyMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+        ),
+      ],
+    );
+  }
+}
+
+class _SectionTitle extends StatelessWidget {
+  const _SectionTitle({required this.title});
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      title,
+      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+        fontWeight: FontWeight.w700,
+      ),
+    );
+  }
+}
+
+class _InfoCard extends StatelessWidget {
+  const _InfoCard({required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainer,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: colors.outline),
+      ),
+      child: Text(message),
+    );
+  }
+}
+
+class _LoadError extends StatelessWidget {
+  const _LoadError({
+    required this.message,
+    required this.onRetry,
+  });
+
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.error_outline, color: colors.error, size: 36),
+            const SizedBox(height: 12),
+            Text(message, textAlign: TextAlign.center),
+            const SizedBox(height: 16),
+            OutlinedButton(
+              onPressed: onRetry,
+              child: const Text('Coba lagi'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
