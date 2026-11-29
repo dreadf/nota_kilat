@@ -1,23 +1,96 @@
+import '../../../core/services/service_exception.dart';
+import '../../../core/services/supabase_client.dart';
 import '../models/product.dart';
 
-/// Sumber data produk. Untuk sementara memakai data dummy.
-/// Saat Supabase siap, cukup ganti isi [getProducts]; layar tidak perlu diubah.
+/// Semua akses data produk. Layar hanya memanggil fungsi di sini,
+/// tidak boleh memanggil Supabase langsung.
+///
+/// Semua fungsi melempar [ServiceException] kalau gagal; pesannya siap
+/// ditampilkan ke pengguna. `user_id` diisi otomatis oleh database.
 class ProductService {
   const ProductService();
 
-  Future<List<Product>> getProducts() async {
-    await Future<void>.delayed(const Duration(milliseconds: 400));
-    return _dummyProducts;
+  /// Semua produk milik pengguna, urut nama.
+  Future<List<Product>> getProducts() {
+    return runSupabase(() async {
+      final rows = await supabase.from('products').select().order('nama');
+      return rows.map(Product.fromMap).toList();
+    });
+  }
+
+  /// Satu produk dengan data terbaru (misalnya stok setelah transaksi).
+  Future<Product> getProduct(String id) {
+    return runSupabase(() async {
+      final row = await supabase
+          .from('products')
+          .select()
+          .eq('id', id)
+          .single();
+      return Product.fromMap(row);
+    });
+  }
+
+  Future<Product> createProduct({
+    required String nama,
+    required int harga,
+    required int stok,
+  }) {
+    return runSupabase(() async {
+      final row = await supabase
+          .from('products')
+          .insert({'nama': nama.trim(), 'harga': harga, 'stok': stok})
+          .select()
+          .single();
+      return Product.fromMap(row);
+    });
+  }
+
+  /// Mengubah nama, harga, dan stok. Harga baru hanya berlaku untuk transaksi
+  /// berikutnya; nota lama menyimpan salinan harganya sendiri.
+  Future<Product> updateProduct({
+    required String id,
+    required String nama,
+    required int harga,
+    required int stok,
+  }) {
+    return runSupabase(() async {
+      final row = await supabase
+          .from('products')
+          .update({'nama': nama.trim(), 'harga': harga, 'stok': stok})
+          .eq('id', id)
+          .select()
+          .single();
+      return Product.fromMap(row);
+    });
+  }
+
+  /// Menambah [jumlah] ke stok yang ada dan mengembalikan produk terbaru.
+  Future<Product> addStock(String id, int jumlah) {
+    return runSupabase(() async {
+      if (jumlah <= 0) {
+        throw const ServiceException('Jumlah stok masuk harus lebih dari 0');
+      }
+      final current = await supabase
+          .from('products')
+          .select('stok')
+          .eq('id', id)
+          .single();
+      final stokBaru = (current['stok'] as num).toInt() + jumlah;
+      final row = await supabase
+          .from('products')
+          .update({'stok': stokBaru})
+          .eq('id', id)
+          .select()
+          .single();
+      return Product.fromMap(row);
+    });
+  }
+
+  /// Menghapus produk. Riwayat penjualan tetap ada karena baris nota
+  /// menyimpan nama dan harga sendiri (`product_id` menjadi kosong).
+  Future<void> deleteProduct(String id) {
+    return runSupabase(() async {
+      await supabase.from('products').delete().eq('id', id);
+    });
   }
 }
-
-const List<Product> _dummyProducts = [
-  Product(id: 'p1', nama: 'Kemeja Linen Sage', harga: 189000, stok: 12),
-  Product(id: 'p2', nama: 'Tunik Daily Cream', harga: 159000, stok: 8),
-  Product(id: 'p3', nama: 'Pashmina Voal Premium', harga: 79000, stok: 24),
-  Product(id: 'p4', nama: 'Outer Rajut Mocha', harga: 219000, stok: 0),
-  Product(id: 'p5', nama: 'Celana Kulot Navy', harga: 145000, stok: 15),
-  Product(id: 'p6', nama: 'Totebag Kanvas Polos', harga: 55000, stok: 40),
-  Product(id: 'p7', nama: 'Kaos Oversize Hitam', harga: 99000, stok: 0),
-  Product(id: 'p8', nama: 'Rok Plisket Dusty Pink', harga: 125000, stok: 6),
-];

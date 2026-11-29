@@ -99,3 +99,9 @@ class AppValidators {
     return null;
   }
 }
+
+/// Validasi nomor telepon opsional.
+String? validateOptionalPhone(String? value) {
+  if (value == null || value.trim().isEmpty) return null;
+  return AppValidators.validatePhone(value);
+}

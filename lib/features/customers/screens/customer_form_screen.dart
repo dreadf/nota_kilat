@@ -102,20 +102,6 @@ class _CustomerFormScreenState extends State<CustomerFormScreen> {
     }
   }
 
-  Widget _buildLabel(String label) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Text(
-        label,
-        style: const TextStyle(
-          fontSize: 16,
-          fontWeight: FontWeight.w600,
-          color: AppColors.textPrimary,
-        ),
-      ),
-    );
-  }
-
   Widget _buildFormCard() {
     return Container(
       padding: const EdgeInsets.all(28),
@@ -129,36 +115,33 @@ class _CustomerFormScreenState extends State<CustomerFormScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _buildLabel('Nama pelanggan *'),
             AppTextField(
+              label: 'Nama pelanggan *',
               controller: _namaController,
-              textCapitalization: TextCapitalization.words,
-              hintText: 'Nama lengkap',
+              hint: 'Nama lengkap',
+              textInputAction: TextInputAction.next,
               validator: (value) => AppValidators.validateRequired(
                 value,
                 fieldName: 'Nama pelanggan',
               ),
             ),
             const SizedBox(height: 32),
-
-            _buildLabel('Nomor WhatsApp *'),
             AppTextField(
+              label: 'Nomor WhatsApp *',
               controller: _noWaController,
+              hint: '08xxxxxxxxxx',
               keyboardType: TextInputType.phone,
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              hintText: '08xxxxxxxxxx',
+              textInputAction: TextInputAction.next,
               validator: AppValidators.validatePhone,
             ),
             const SizedBox(height: 32),
-
-            _buildLabel('Alamat (opsional)'),
             AppTextField(
+              label: 'Alamat (opsional)',
               controller: _alamatController,
-              textCapitalization: TextCapitalization.sentences,
+              hint: 'Alamat pelanggan',
               keyboardType: TextInputType.multiline,
-              minLines: 3,
               maxLines: 4,
-              hintText: 'Alamat pelanggan',
             ),
           ],
         ),

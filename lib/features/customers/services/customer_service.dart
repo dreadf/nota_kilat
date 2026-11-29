@@ -1,3 +1,5 @@
+import '../../../core/services/service_exception.dart';
+
 import '../../../core/services/supabase_client.dart';
 import '../models/customer.dart';
 
