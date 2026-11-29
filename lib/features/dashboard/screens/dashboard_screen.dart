@@ -1,31 +1,50 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/routing/app_routes.dart';
+import '../../../core/services/service_exception.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../core/utils/payment_status.dart';
+import '../../../core/widgets/error_view.dart';
+import '../../../core/widgets/loading_view.dart';
 import '../../../core/widgets/main_shell.dart';
+import '../../transactions/models/transaction.dart';
+import '../../transactions/services/transaction_service.dart';
 
-class DashboardScreen extends StatelessWidget {
-  const DashboardScreen({super.key});
+class DashboardScreen extends StatefulWidget {
+  const DashboardScreen({
+    super.key,
+    this.preview = false,
+    this.businessName = 'Dashboard',
+  });
 
-  static const _transactions = [
-    _PreviewTransaction(
+  final bool preview;
+  final String businessName;
+
+  @override
+  State<DashboardScreen> createState() => _DashboardScreenState();
+}
+
+class _DashboardScreenState extends State<DashboardScreen> {
+  static const _service = TransactionService();
+
+  static const _previewTransactions = [
+    _DashboardTransaction(
       invoice: 'INV-2025-0028',
       customer: 'Nadia Putri',
       date: '28 Mei 2025',
       total: 437000,
       remaining: 237000,
-      reminder: 'Lewat 2 hari',
-      overdue: true,
+      daysUntilDue: -2,
     ),
-    _PreviewTransaction(
+    _DashboardTransaction(
       invoice: 'INV-2025-0027',
       customer: 'Siti Rahma',
       date: '27 Mei 2025',
       total: 318000,
       remaining: 318000,
-      reminder: '3 hari lagi',
+      daysUntilDue: 3,
     ),
-    _PreviewTransaction(
+    _DashboardTransaction(
       invoice: 'INV-2025-0026',
       customer: 'Maya Lestari',
       date: '26 Mei 2025',
@@ -34,11 +53,39 @@ class DashboardScreen extends StatelessWidget {
     ),
   ];
 
-  void _openDetail(BuildContext context, _PreviewTransaction transaction) {
-    Navigator.pushNamed(
+  late Future<List<Transaction>> _transactionsFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!widget.preview) {
+      _transactionsFuture = _service.getTransactions();
+    }
+  }
+
+  void _reload() {
+    setState(() {
+      _transactionsFuture = _service.getTransactions();
+    });
+  }
+
+  Future<void> _openTransactionRoute(
+    BuildContext context,
+    String route, {
+    Object? arguments,
+  }) async {
+    await Navigator.pushNamed<void>(context, route, arguments: arguments);
+    if (mounted && !widget.preview) _reload();
+  }
+
+  Future<void> _openDetail(
+    BuildContext context,
+    _DashboardTransaction transaction,
+  ) {
+    return _openTransactionRoute(
       context,
       AppRoutes.transactionDetail,
-      arguments: transaction.invoice,
+      arguments: transaction.id ?? transaction.invoice,
     );
   }
 
@@ -50,13 +97,65 @@ class DashboardScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final unpaid = _transactions.where((transaction) => transaction.remaining > 0);
+    if (widget.preview) {
+      return _buildDashboard(context, _previewTransactions);
+    }
+
+    return FutureBuilder<List<Transaction>>(
+      future: _transactionsFuture,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const Scaffold(
+            body: LoadingView(message: 'Memuat dashboard...'),
+          );
+        }
+
+        if (snapshot.hasError) {
+          final error = snapshot.error;
+          return Scaffold(
+            body: ErrorView(
+              message: error is ServiceException
+                  ? error.message
+                  : 'Dashboard belum bisa dimuat.',
+              onRetry: _reload,
+            ),
+          );
+        }
+
+        final now = DateTime.now();
+        final today = DateTime.utc(now.year, now.month, now.day);
+        final transactions = (snapshot.data ?? const <Transaction>[])
+            .map(
+              (transaction) =>
+                  _DashboardTransaction.fromTransaction(transaction, today),
+            )
+            .toList();
+
+        return _buildDashboard(context, transactions);
+      },
+    );
+  }
+
+  Widget _buildDashboard(
+    BuildContext context,
+    List<_DashboardTransaction> transactions,
+  ) {
+    final recent = transactions.take(3).toList();
+    final reminders = transactions
+        .where((transaction) => transaction.daysUntilDue != null)
+        .toList()
+      ..sort((a, b) => a.daysUntilDue!.compareTo(b.daysUntilDue!));
+
+    final unpaid = transactions.where(
+      (transaction) => transaction.remaining > 0,
+    );
     final outstanding = unpaid.fold<int>(
       0,
       (sum, transaction) => sum + transaction.remaining,
     );
+
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     final sectionStyle = theme.textTheme.titleMedium?.copyWith(
       fontWeight: FontWeight.w800,
       color: colors.onSurface,
@@ -88,7 +187,7 @@ class DashboardScreen extends StatelessWidget {
                                 ),
                               ),
                               Text(
-                                'Toko Laras',
+                                widget.businessName,
                                 style: theme.textTheme.titleLarge?.copyWith(
                                   fontSize: 22,
                                   fontWeight: FontWeight.w800,
@@ -126,18 +225,19 @@ class DashboardScreen extends StatelessWidget {
               children: [
                 Text('Pengingat jatuh tempo', style: sectionStyle),
                 const SizedBox(height: 10),
-                for (final transaction in _transactions)
-                  if (transaction.reminder != null)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: _DashboardCard(
-                        child: _TransactionRow(
-                          transaction: transaction,
-                          showReminder: true,
-                          onTap: () => _openDetail(context, transaction),
-                        ),
+                if (reminders.isEmpty)
+                  const Text('Tidak ada pengingat jatuh tempo.'),
+                for (final transaction in reminders)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: _DashboardCard(
+                      child: _TransactionRow(
+                        transaction: transaction,
+                        showReminder: true,
+                        onTap: () => _openDetail(context, transaction),
                       ),
                     ),
+                  ),
                 const SizedBox(height: 8),
                 Row(
                   children: [
@@ -155,15 +255,13 @@ class DashboardScreen extends StatelessWidget {
                     padding: const EdgeInsets.all(16),
                     child: Column(
                       children: [
-                        for (var index = 0; index < _transactions.length; index++) ...[
+                        if (recent.isEmpty) const Text('Belum ada transaksi.'),
+                        for (final (index, transaction) in recent.indexed) ...[
                           if (index > 0)
                             Divider(height: 1, color: colors.outline),
                           _TransactionRow(
-                            transaction: _transactions[index],
-                            onTap: () => _openDetail(
-                              context,
-                              _transactions[index],
-                            ),
+                            transaction: transaction,
+                            onTap: () => _openDetail(context, transaction),
                           ),
                         ],
                       ],
@@ -181,7 +279,7 @@ class DashboardScreen extends StatelessWidget {
         foregroundColor: colors.onPrimary,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         onPressed: () =>
-            Navigator.pushNamed(context, AppRoutes.createTransaction),
+            _openTransactionRoute(context, AppRoutes.createTransaction),
         icon: const Icon(Icons.add, size: 20),
         label: Text(
           'Buat Transaksi',
@@ -280,7 +378,7 @@ class _TransactionRow extends StatelessWidget {
     this.showReminder = false,
   });
 
-  final _PreviewTransaction transaction;
+  final _DashboardTransaction transaction;
   final VoidCallback onTap;
   final bool showReminder;
 
@@ -288,12 +386,24 @@ class _TransactionRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final partiallyPaid = transaction.remaining < transaction.total;
-    final isWarning = showReminder ? !transaction.overdue : partiallyPaid;
-    final statusBackground =
-        isWarning ? colors.tertiaryContainer : colors.errorContainer;
-    final statusForeground =
-        isWarning ? colors.onTertiaryContainer : colors.onErrorContainer;
+    final reminder = showReminder ? transaction.reminder : null;
+    final statusLabel = switch (transaction.status) {
+      PaymentStatus.unpaid => 'Belum Dibayar',
+      PaymentStatus.partiallyPaid => 'Dibayar Sebagian',
+      PaymentStatus.paid => 'Lunas',
+    };
+    final (statusBackground, statusForeground) = switch (transaction.status) {
+      _ when showReminder && transaction.daysUntilDue! < 0 =>
+        (colors.errorContainer, colors.onErrorContainer),
+      _ when showReminder =>
+        (colors.tertiaryContainer, colors.onTertiaryContainer),
+      PaymentStatus.unpaid =>
+        (colors.errorContainer, colors.onErrorContainer),
+      PaymentStatus.partiallyPaid =>
+        (colors.tertiaryContainer, colors.onTertiaryContainer),
+      PaymentStatus.paid =>
+        (colors.primaryContainer, colors.onPrimaryContainer),
+    };
     final titleStyle = theme.textTheme.titleSmall?.copyWith(
       fontWeight: FontWeight.w700,
       color: colors.onSurface,
@@ -315,8 +425,7 @@ class _TransactionRow extends StatelessWidget {
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             Text(transaction.customer, style: titleStyle),
-            if (showReminder)
-              Text(transaction.reminder!, style: statusStyle),
+            if (reminder != null) Text(reminder, style: statusStyle),
           ],
         ),
         const SizedBox(height: 2),
@@ -346,7 +455,7 @@ class _TransactionRow extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
             child: Text(
-              partiallyPaid ? 'Dibayar Sebagian' : 'Belum Dibayar',
+              statusLabel,
               style: statusStyle,
               textAlign: TextAlign.center,
             ),
@@ -371,10 +480,12 @@ class _TransactionRow extends StatelessWidget {
                       ? Icons.calendar_today_outlined
                       : Icons.receipt_long_outlined,
                   size: showReminder ? 44 : 40,
-                  background:
-                      showReminder ? statusBackground : colors.secondaryContainer,
-                  foreground:
-                      showReminder ? statusForeground : colors.onSecondaryContainer,
+                  background: showReminder
+                      ? statusBackground
+                      : colors.secondaryContainer,
+                  foreground: showReminder
+                      ? statusForeground
+                      : colors.onSecondaryContainer,
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -459,22 +570,61 @@ class _IconTile extends StatelessWidget {
   }
 }
 
-class _PreviewTransaction {
-  const _PreviewTransaction({
+class _DashboardTransaction {
+  const _DashboardTransaction({
+    this.id,
     required this.invoice,
     required this.customer,
     required this.date,
     required this.total,
     required this.remaining,
-    this.reminder,
-    this.overdue = false,
+    this.daysUntilDue,
+    this.paymentStatus,
   });
 
+  factory _DashboardTransaction.fromTransaction(
+    Transaction transaction,
+    DateTime today,
+  ) {
+    final dueDate = transaction.dueDate;
+    final remaining = transaction.sisa;
+    final days = dueDate != null && remaining > 0
+        ? DateTime.utc(dueDate.year, dueDate.month, dueDate.day)
+            .difference(today)
+            .inDays
+        : null;
+
+    return _DashboardTransaction(
+      id: transaction.id,
+      invoice: transaction.nomor,
+      customer: transaction.customerNama ?? 'Pelanggan',
+      date: formatTanggal(transaction.tanggal),
+      total: transaction.total,
+      remaining: remaining,
+      daysUntilDue: days,
+      paymentStatus: transaction.status,
+    );
+  }
+
+  final String? id;
   final String invoice;
   final String customer;
   final String date;
   final int total;
   final int remaining;
-  final String? reminder;
-  final bool overdue;
+  final int? daysUntilDue;
+  final PaymentStatus? paymentStatus;
+
+  String? get reminder => switch (daysUntilDue) {
+    final int days when days < 0 => 'Lewat ${-days} hari',
+    0 => 'Jatuh tempo hari ini',
+    final int days => '$days hari lagi',
+    null => null,
+  };
+
+  PaymentStatus get status => paymentStatus ??
+      PaymentStatusCalculator.calculateStatus(
+        total: total,
+        paid: total - remaining,
+      );
 }
