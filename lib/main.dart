@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/date_symbol_data_local.dart';
 
 import 'app.dart';
 import 'core/routing/app_routes.dart';
@@ -17,9 +18,11 @@ import 'features/profile/screens/profile_screen.dart';
 import 'features/profile/services/profile_service.dart';
 import 'features/transactions/screens/transaction_list_screen.dart';
 import 'features/transactions/screens/transaction_detail_screen.dart';
+import 'features/transactions/screens/create_transaction_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await initializeDateFormatting('id_ID', null);
   await initSupabase();
   await _checkSupabase();
 
@@ -42,7 +45,7 @@ Future<void> main() async {
         // AppRoutes.createCustomer: (_) => const CustomerFormScreen(),
         // AppRoutes.customerDetail: (_) => const CustomerDetailScreen(),
         // AppRoutes.editCustomer: (_) => const CustomerFormScreen(),
-        // AppRoutes.createTransaction: (_) => const CreateTransactionScreen(),
+        AppRoutes.createTransaction: (_) => const CreateTransactionScreen(),
         AppRoutes.transactionDetail: (context) {
           final id = ModalRoute.of(context)?.settings.arguments;
           return TransactionDetailScreen(transactionId: id is String ? id : '');

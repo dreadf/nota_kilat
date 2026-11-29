@@ -122,9 +122,19 @@ class _TransactionListScreenState extends State<TransactionListScreen> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.end,
                                 children: [
-                                  const TextButton(
-                                    onPressed: null,
-                                    child: Text('+ Tambah Transaksi'),
+                                  TextButton(
+                                    onPressed: () async {
+                                      final saved =
+                                          await Navigator.pushNamed<bool>(
+                                            context,
+                                            AppRoutes.createTransaction,
+                                          );
+
+                                      if (saved == true) {
+                                        _reload();
+                                      }
+                                    },
+                                    child: const Text('+ Tambah Transaksi'),
                                   ),
                                   Text(
                                     'Fitur belum tersedia',
