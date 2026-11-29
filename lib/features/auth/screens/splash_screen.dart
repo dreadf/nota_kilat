@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../../../core/routing/app_routes.dart';
 import '../services/auth_service.dart';
-import '../widgets/auth_widgets.dart';
 
 /// Layar pembuka. Memeriksa sesi login: ada sesi -> Dashboard, tidak ada -> Login.
 class SplashScreen extends StatefulWidget {
@@ -31,8 +30,10 @@ class _SplashScreenState extends State<SplashScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+
     return Scaffold(
-      backgroundColor: kAuthGreen,
+      backgroundColor: colors.primary,
       body: Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -41,22 +42,22 @@ class _SplashScreenState extends State<SplashScreen> {
               width: 72,
               height: 72,
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: colors.onPrimary,
                 borderRadius: BorderRadius.circular(20),
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.receipt_long_outlined,
                 size: 34,
-                color: kAuthGreen,
+                color: colors.primary,
               ),
             ),
             const SizedBox(height: 16),
-            const Text(
+            Text(
               'NotaKilat',
               style: TextStyle(
                 fontSize: 24,
                 fontWeight: FontWeight.w700,
-                color: Colors.white,
+                color: colors.onPrimary,
               ),
             ),
             const SizedBox(height: 6),
@@ -64,7 +65,7 @@ class _SplashScreenState extends State<SplashScreen> {
               'Pesanan rapi, usaha pasti.',
               style: TextStyle(
                 fontSize: 12,
-                color: Colors.white.withValues(alpha: 0.75),
+                color: colors.onPrimary.withValues(alpha: 0.75),
               ),
             ),
           ],

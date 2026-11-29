@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/routing/app_routes.dart';
-import '../auth_validators.dart';
+import '../../../core/services/service_exception.dart';
+import '../../../core/utils/validators.dart';
+import '../../../core/widgets/app_text_field.dart';
+import '../../../core/widgets/primary_button.dart';
 import '../services/auth_service.dart';
 import '../widgets/auth_widgets.dart';
 
@@ -19,6 +22,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _password = TextEditingController();
   final _confirm = TextEditingController();
   final _noWa = TextEditingController();
+  final _alamatUsaha = TextEditingController();
   final _auth = const AuthService();
 
   bool _loading = false;
@@ -31,6 +35,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     _password.dispose();
     _confirm.dispose();
     _noWa.dispose();
+    _alamatUsaha.dispose();
     super.dispose();
   }
 
@@ -46,22 +51,21 @@ class _RegisterScreenState extends State<RegisterScreen> {
         email: _email.text,
         password: _password.text,
         noWa: _noWa.text,
+        alamatUsaha: _alamatUsaha.text,
       );
       if (!mounted) return;
       final navigator = Navigator.of(context);
       if (result.needsEmailConfirmation) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text(
-              'Akun dibuat. Konfirmasi email Anda, lalu masuk.',
-            ),
+            content: Text('Akun dibuat. Konfirmasi email Anda, lalu masuk.'),
           ),
         );
         navigator.pushReplacementNamed(AppRoutes.login);
       } else {
         navigator.pushReplacementNamed(AppRoutes.dashboard);
       }
-    } on AuthFailure catch (e) {
+    } on ServiceException catch (e) {
       if (!mounted) return;
       setState(() {
         _error = e.message;
@@ -91,59 +95,71 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       subtitle: 'Buat akun untuk mencatat pesanan dan tagihan.',
                     ),
                     const SizedBox(height: 24),
-                    AuthTextField(
+                    AppTextField(
                       label: 'Nama usaha *',
                       controller: _namaUsaha,
                       hint: 'Nama tokomu',
                       enabled: !_loading,
-                      validator: (v) => AuthValidators.required(v, 'Nama usaha'),
+                      validator: (v) => AppValidators.validateRequired(
+                        v,
+                        fieldName: 'Nama usaha',
+                      ),
                     ),
                     const SizedBox(height: 16),
-                    AuthTextField(
+                    AppTextField(
                       label: 'Email',
                       controller: _email,
                       hint: 'nama@email.com',
                       keyboardType: TextInputType.emailAddress,
-                      autofillHints: const [AutofillHints.email],
                       enabled: !_loading,
-                      validator: AuthValidators.email,
+                      validator: AppValidators.validateEmail,
                     ),
                     const SizedBox(height: 16),
-                    AuthTextField(
+                    AppTextField(
                       label: 'Password',
                       controller: _password,
                       hint: 'Minimal 6 karakter',
                       obscure: true,
                       enabled: !_loading,
-                      validator: AuthValidators.password,
+                      validator: AppValidators.validatePassword,
                     ),
                     const SizedBox(height: 16),
-                    AuthTextField(
+                    AppTextField(
                       label: 'Konfirmasi password',
                       controller: _confirm,
                       hint: 'Ulangi password',
                       obscure: true,
                       enabled: !_loading,
-                      validator: (v) =>
-                          AuthValidators.confirmPassword(v, _password.text),
+                      validator: (v) => AppValidators.validateConfirmPassword(
+                        v,
+                        _password.text,
+                      ),
                     ),
                     const SizedBox(height: 16),
-                    AuthTextField(
+                    AppTextField(
                       label: 'Nomor WhatsApp (opsional)',
                       controller: _noWa,
                       hint: '08xxxxxxxxxx',
                       keyboardType: TextInputType.phone,
-                      textInputAction: TextInputAction.done,
                       enabled: !_loading,
-                      validator: AuthValidators.optionalPhone,
-                      onSubmitted: _submit,
+                      validator: validateOptionalPhone,
+                    ),
+                    const SizedBox(height: 16),
+                    AppTextField(
+                      label: 'Alamat usaha (opsional)',
+                      controller: _alamatUsaha,
+                      hint: 'Contoh: Jl. Melati No. 5, Surabaya',
+                      keyboardType: TextInputType.streetAddress,
+                      maxLines: 2,
+                      textInputAction: TextInputAction.newline,
+                      enabled: !_loading,
                     ),
                     if (_error != null) ...[
                       const SizedBox(height: 16),
                       AuthErrorBanner(message: _error!),
                     ],
                     const SizedBox(height: 24),
-                    AuthPrimaryButton(
+                    PrimaryButton(
                       label: 'Daftar Sekarang',
                       loading: _loading,
                       onPressed: _submit,
