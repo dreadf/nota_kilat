@@ -11,6 +11,7 @@ import '../../../core/widgets/empty_view.dart';
 import '../../../core/widgets/error_view.dart';
 import '../../../core/widgets/loading_view.dart';
 import '../../profile/services/profile_service.dart';
+import '../models/payment.dart';
 import '../models/transaction.dart';
 import '../services/invoice_pdf_service.dart';
 import '../services/payment_service.dart';
@@ -47,6 +48,14 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
   bool _deleting = false;
   bool _recordingPayment = false;
   bool _loadingPayment = false;
+  String? _deletingPaymentId;
+
+  bool get _busy =>
+      _sharing ||
+      _confirmingDelete ||
+      _deleting ||
+      _recordingPayment ||
+      _deletingPaymentId != null;
 
   @override
   void initState() {
@@ -71,7 +80,7 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
   }
 
   Future<void> _shareInvoice(Transaction transaction) async {
-    if (_sharing || _confirmingDelete || _deleting || _recordingPayment) return;
+    if (_busy) return;
     final box =
         _shareButtonKey.currentContext?.findRenderObject() as RenderBox?;
     final bounds = box != null && box.hasSize
@@ -108,7 +117,7 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
   }
 
   Future<void> _openPaymentSheet() async {
-    if (_sharing || _confirmingDelete || _deleting || _recordingPayment) return;
+    if (_busy) return;
     setState(() {
       _recordingPayment = true;
       _loadingPayment = true;
@@ -166,8 +175,57 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
     }
   }
 
+  Future<void> _deletePayment(Payment payment) async {
+    if (_busy) return;
+    setState(() => _confirmingDelete = true);
+    try {
+      final confirmed = await ConfirmDeleteDialog.show(
+        context,
+        title: 'Hapus pembayaran?',
+        message:
+            'Hapus pembayaran ${formatRupiah(payment.nominal)} '
+            'tanggal ${formatTanggal(payment.tanggal)}? '
+            'Sisa tagihan akan dihitung ulang.',
+      );
+      if (!mounted || !confirmed) return;
+      setState(() {
+        _confirmingDelete = false;
+        _deletingPaymentId = payment.id;
+      });
+      await widget.paymentService.deletePayment(payment.id);
+      if (!mounted) return;
+      final future = _load();
+      setState(() {
+        _future = future;
+      });
+      try {
+        await future;
+      } catch (_) {
+        // Error pemuatan ulang ditampilkan oleh FutureBuilder.
+      }
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            error is ServiceException
+                ? error.message
+                : 'Pembayaran belum bisa dihapus. Silakan coba lagi.',
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _confirmingDelete = false;
+          _deletingPaymentId = null;
+        });
+      }
+    }
+  }
+
   Future<void> _deleteTransaction(Transaction transaction) async {
-    if (_sharing || _confirmingDelete || _deleting || _recordingPayment) return;
+    if (_busy) return;
     setState(() => _confirmingDelete = true);
     var deleted = false;
     try {
@@ -252,7 +310,9 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
                   borderRadius: BorderRadius.circular(10),
                 ),
               ),
-              onPressed: _deleting ? null : () => Navigator.maybePop(context),
+              onPressed: _deleting || _deletingPaymentId != null
+                  ? null
+                  : () => Navigator.maybePop(context),
               icon: const Icon(Icons.chevron_left),
             ),
             title: Column(
@@ -279,7 +339,7 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
             ),
           ),
           body: PopScope(
-            canPop: !_deleting,
+            canPop: !_deleting && _deletingPaymentId == null,
             child: SafeArea(
               top: false,
               child: SingleChildScrollView(
@@ -387,10 +447,17 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
                         ],
                       ),
                     ),
-                    const IconButton(
-                      tooltip: 'Hapus pembayaran belum tersedia',
-                      onPressed: null,
-                      icon: Icon(Icons.delete_outline, size: 18),
+                    IconButton(
+                      tooltip: 'Hapus pembayaran',
+                      color: colors.error,
+                      onPressed: _busy ? null : () => _deletePayment(payment),
+                      icon: _deletingPaymentId == payment.id
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.delete_outline, size: 18),
                     ),
                   ],
                 ),
@@ -400,10 +467,7 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
         const SizedBox(height: 16),
         if (transaction.status != PaymentStatus.paid) ...[
           FilledButton.icon(
-            onPressed:
-                _sharing || _confirmingDelete || _deleting || _recordingPayment
-                ? null
-                : _openPaymentSheet,
+            onPressed: _busy ? null : _openPaymentSheet,
             icon: _loadingPayment
                 ? const SizedBox(
                     width: 18,
@@ -429,13 +493,7 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
             Expanded(
               child: FilledButton.tonalIcon(
                 key: _shareButtonKey,
-                onPressed:
-                    _sharing ||
-                        _confirmingDelete ||
-                        _deleting ||
-                        _recordingPayment
-                    ? null
-                    : () => _shareInvoice(transaction),
+                onPressed: _busy ? null : () => _shareInvoice(transaction),
                 icon: _sharing
                     ? const SizedBox(
                         width: 18,
@@ -460,13 +518,7 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
             const SizedBox(width: 10),
             Expanded(
               child: FilledButton.tonalIcon(
-                onPressed:
-                    _sharing ||
-                        _confirmingDelete ||
-                        _deleting ||
-                        _recordingPayment
-                    ? null
-                    : () => _deleteTransaction(transaction),
+                onPressed: _busy ? null : () => _deleteTransaction(transaction),
                 icon: _deleting
                     ? const SizedBox(
                         width: 18,
