@@ -168,7 +168,7 @@ void main() {
         if (find
             .descendant(
               of: find.byWidget(button),
-              matching: find.text('Bagikan Nota'),
+              matching: find.textContaining(RegExp(r'^(Bagikan Nota|Hapus)$')),
             )
             .evaluate()
             .isNotEmpty) {

@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:printing/printing.dart';
 
+import '../../../core/routing/app_routes.dart';
 import '../../../core/services/service_exception.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/utils/payment_status.dart';
+import '../../../core/widgets/confirm_delete_dialog.dart';
 import '../../../core/widgets/empty_view.dart';
 import '../../../core/widgets/error_view.dart';
 import '../../../core/widgets/loading_view.dart';
@@ -37,6 +39,8 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
   late Future<Transaction?> _future;
   final _shareButtonKey = GlobalKey();
   bool _sharing = false;
+  bool _confirmingDelete = false;
+  bool _deleting = false;
 
   @override
   void initState() {
@@ -61,7 +65,7 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
   }
 
   Future<void> _shareInvoice(Transaction transaction) async {
-    if (_sharing) return;
+    if (_sharing || _confirmingDelete || _deleting) return;
     final box =
         _shareButtonKey.currentContext?.findRenderObject() as RenderBox?;
     final bounds = box != null && box.hasSize
@@ -94,6 +98,54 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
       _showShareError();
     } finally {
       if (mounted) setState(() => _sharing = false);
+    }
+  }
+
+  Future<void> _deleteTransaction(Transaction transaction) async {
+    if (_sharing || _confirmingDelete || _deleting) return;
+    setState(() => _confirmingDelete = true);
+    var deleted = false;
+    try {
+      final confirmed = await ConfirmDeleteDialog.show(
+        context,
+        title: 'Hapus transaksi?',
+        message:
+            'Transaksi ${transaction.nomor}, item, dan seluruh pembayarannya '
+            'akan dihapus. Stok produk akan dikembalikan. '
+            'Tindakan ini tidak dapat dibatalkan.',
+      );
+      if (!mounted || !confirmed) return;
+      setState(() {
+        _confirmingDelete = false;
+        _deleting = true;
+      });
+      await widget.service.deleteTransaction(transaction.id);
+      deleted = true;
+      if (!mounted) return;
+      final navigator = Navigator.of(context);
+      if (navigator.canPop()) {
+        navigator.pop<void>();
+      } else {
+        navigator.pushReplacementNamed<void, void>(AppRoutes.transactions);
+      }
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            error is ServiceException
+                ? error.message
+                : 'Transaksi belum bisa dihapus. Silakan coba lagi.',
+          ),
+        ),
+      );
+    } finally {
+      if (mounted && !deleted) {
+        setState(() {
+          _confirmingDelete = false;
+          _deleting = false;
+        });
+      }
     }
   }
 
@@ -135,7 +187,7 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
                   borderRadius: BorderRadius.circular(10),
                 ),
               ),
-              onPressed: () => Navigator.maybePop(context),
+              onPressed: _deleting ? null : () => Navigator.maybePop(context),
               icon: const Icon(Icons.chevron_left),
             ),
             title: Column(
@@ -161,11 +213,14 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
               ],
             ),
           ),
-          body: SafeArea(
-            top: false,
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-              child: _content(snapshot, transaction),
+          body: PopScope(
+            canPop: !_deleting,
+            child: SafeArea(
+              top: false,
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+                child: _content(snapshot, transaction),
+              ),
             ),
           ),
         );
@@ -300,7 +355,9 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
             Expanded(
               child: FilledButton.tonalIcon(
                 key: _shareButtonKey,
-                onPressed: _sharing ? null : () => _shareInvoice(transaction),
+                onPressed: _sharing || _confirmingDelete || _deleting
+                    ? null
+                    : () => _shareInvoice(transaction),
                 icon: _sharing
                     ? const SizedBox(
                         width: 18,
@@ -325,13 +382,23 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
             const SizedBox(width: 10),
             Expanded(
               child: FilledButton.tonalIcon(
-                onPressed: null,
-                icon: const Icon(Icons.delete_outline, size: 18),
+                onPressed: _sharing || _confirmingDelete || _deleting
+                    ? null
+                    : () => _deleteTransaction(transaction),
+                icon: _deleting
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.delete_outline, size: 18),
                 label: const Text('Hapus'),
                 style: FilledButton.styleFrom(
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(10),
                   ),
+                  backgroundColor: colors.errorContainer,
+                  foregroundColor: colors.onErrorContainer,
                   disabledBackgroundColor: colors.errorContainer,
                   disabledForegroundColor: colors.onErrorContainer.withValues(
                     alpha: 0.5,
