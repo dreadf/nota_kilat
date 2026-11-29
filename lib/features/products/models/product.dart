@@ -1,5 +1,5 @@
-/// Produk yang dijual. Nama field mengikuti tabel `products` di Supabase
-/// (nama, harga, stok) supaya nanti mudah disambungkan ke database.
+/// Produk yang dijual. Mengikuti tabel `products` di Supabase
+/// (nama, harga, stok).
 class Product {
   const Product({
     required this.id,
