@@ -1,20 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../theme/app_colors.dart';
-
-/// Kolom isian dengan label di atasnya. Dipakai di semua form.
-///
-/// Tampilannya sama dengan kolom isian di layar Login (desain Figma).
-///
-/// Contoh:
-/// ```dart
-/// AppTextField(
-///   label: 'Nama produk',
-///   controller: _namaController,
-///   validator: (v) => AppValidators.validateRequired(v, fieldName: 'Nama'),
-/// )
-/// ```
+/// Kolom isian dengan label di atasnya, sesuai desain form di Figma.
 class AppTextField extends StatefulWidget {
   const AppTextField({
     super.key,
@@ -40,15 +27,15 @@ class AppTextField extends StatefulWidget {
   final TextInputType? keyboardType;
   final TextInputAction textInputAction;
 
-  /// true untuk kolom password (ada tombol mata untuk melihat isinya).
+  /// Aktifkan untuk kolom password dengan tombol tampilkan atau sembunyikan.
   final bool obscure;
   final bool enabled;
 
-  /// Jumlah baris. Pakai 4 untuk kolom catatan.
+  /// Gunakan lebih dari satu baris untuk kolom seperti catatan.
   final int maxLines;
   final List<TextInputFormatter>? inputFormatters;
 
-  /// Untuk kolom tanggal: tidak bisa diketik, hanya bisa diketuk ([onTap]).
+  /// Gunakan bersama [onTap] untuk membuka pemilih tanggal.
   final bool readOnly;
   final VoidCallback? onTap;
   final VoidCallback? onSubmitted;
@@ -69,15 +56,22 @@ class _AppTextFieldState extends State<AppTextField> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final inputTheme = theme.inputDecorationTheme;
+    final border = _border(colors.outline);
+    final errorBorder = _border(colors.error);
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           widget.label,
-          style: const TextStyle(
+          style: theme.textTheme.labelMedium?.copyWith(
             fontSize: 12,
             fontWeight: FontWeight.w600,
-            color: AppColors.textPrimary,
+            letterSpacing: 0,
+            color: colors.onSurface,
           ),
         ),
         const SizedBox(height: 6),
@@ -95,12 +89,8 @@ class _AppTextFieldState extends State<AppTextField> {
           onFieldSubmitted: (_) => widget.onSubmitted?.call(),
           decoration: InputDecoration(
             hintText: widget.hint,
-            hintStyle: const TextStyle(
-              fontSize: 13,
-              color: AppColors.inputHint,
-            ),
             filled: true,
-            fillColor: AppColors.surface,
+            fillColor: colors.surfaceContainer,
             contentPadding: const EdgeInsets.symmetric(
               horizontal: 14,
               vertical: 14,
@@ -112,16 +102,16 @@ class _AppTextFieldState extends State<AppTextField> {
                           ? Icons.visibility_off_outlined
                           : Icons.visibility_outlined,
                       size: 20,
-                      color: AppColors.textSecondary,
+                      color: inputTheme.prefixIconColor,
                     ),
                     onPressed: () => setState(() => _hidden = !_hidden),
                   )
                 : null,
-            border: _border(AppColors.inputBorder),
-            enabledBorder: _border(AppColors.inputBorder),
-            focusedBorder: _border(AppColors.primary),
-            errorBorder: _border(AppColors.danger),
-            focusedErrorBorder: _border(AppColors.danger),
+            border: border,
+            enabledBorder: border,
+            focusedBorder: _border(colors.primary),
+            errorBorder: errorBorder,
+            focusedErrorBorder: errorBorder,
           ),
         ),
       ],

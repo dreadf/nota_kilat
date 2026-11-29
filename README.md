@@ -58,7 +58,7 @@ lib/
 ### `core/` (dipakai oleh semua fitur)
 | Folder | Isi | Contoh |
 |---|---|---|
-| `theme/` | Warna dan gaya teks, diambil dari design system di Figma | `app_colors.dart`, `app_theme.dart` |
+| `theme/` | Warna dan gaya teks dari design system Figma | `theme.dart` |
 | `services/` | Satu koneksi Supabase yang dipakai bersama | `supabase_client.dart` |
 | `utils/` | Fungsi kecil pembantu tanpa tampilan | `formatters.dart` (Rupiah, tanggal), `validators.dart` (cek isian form) |
 | `widgets/` | Komponen tampilan yang dipakai lebih dari satu fitur | `loading_view.dart`, `empty_view.dart`, `error_view.dart`, `confirm_delete_dialog.dart`, `status_badge.dart` |

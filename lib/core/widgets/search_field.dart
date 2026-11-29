@@ -1,16 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../theme/app_colors.dart';
-
 /// Kotak cari dengan ikon kaca pembesar. Dipakai di layar daftar.
-///
-/// Contoh:
-/// ```dart
-/// SearchField(
-///   hint: 'Cari nama produk...',
-///   onChanged: (text) => setState(() => _query = text),
-/// )
-/// ```
 class SearchField extends StatelessWidget {
   const SearchField({
     super.key,
@@ -23,34 +13,27 @@ class SearchField extends StatelessWidget {
   final String hint;
   final TextEditingController? controller;
 
-  OutlineInputBorder _border() {
-    return OutlineInputBorder(
-      borderRadius: BorderRadius.circular(12),
-      borderSide: const BorderSide(color: AppColors.inputBorder),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final border = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(12),
+      borderSide: BorderSide(color: colors.outline),
+    );
+
     return TextField(
       controller: controller,
       onChanged: onChanged,
       decoration: InputDecoration(
         hintText: hint,
-        hintStyle: const TextStyle(fontSize: 13, color: AppColors.inputHint),
-        prefixIcon: const Icon(
-          Icons.search,
-          size: 20,
-          color: AppColors.textSecondary,
-        ),
+        prefixIcon: const Icon(Icons.search, size: 20),
         filled: true,
-        fillColor: AppColors.surface,
+        fillColor: colors.surfaceContainer,
         contentPadding: const EdgeInsets.symmetric(vertical: 12),
-        border: _border(),
-        enabledBorder: _border(),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: AppColors.primary),
+        border: border,
+        enabledBorder: border,
+        focusedBorder: border.copyWith(
+          borderSide: BorderSide(color: colors.primary),
         ),
       ),
     );
