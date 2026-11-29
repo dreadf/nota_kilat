@@ -31,7 +31,20 @@ Future<void> main() async {
           final customer =
               ModalRoute.of(context)!.settings.arguments as Customer;
 
-          return CustomerDetailScreen(customer: customer);
+          return CustomerDetailScreen(
+            customer: customer,
+            onEdit: () async {
+              final saved = await Navigator.pushNamed<bool>(
+                context,
+                AppRoutes.editCustomer,
+                arguments: customer,
+              );
+
+              if (saved == true && context.mounted) {
+                Navigator.pop(context, true);
+              }
+            },
+          );
         },
       },
     ),

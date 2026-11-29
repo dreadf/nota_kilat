@@ -2,24 +2,20 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../core/utils/validators.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/app_text_field.dart';
 import '../models/customer.dart';
-import '../services/customer_form_service.dart';
-
-const _green = Color(0xFF176B5B);
-const _background = Color(0xFFF8FAF9);
-const _textColor = Color(0xFF354640);
-const _borderColor = Color(0xFFE2EBE7);
-const _hintColor = Color(0xFFAAB9B3);
+import '../services/customer_service.dart';
 
 class CustomerFormScreen extends StatefulWidget {
   const CustomerFormScreen({
     super.key,
     this.customer,
-    this.service = const CustomerFormService(),
+    this.service = const CustomerService(),
   });
 
   final Customer? customer;
-  final CustomerFormService service;
+  final CustomerService service;
 
   @override
   State<CustomerFormScreen> createState() => _CustomerFormScreenState();
@@ -85,7 +81,7 @@ class _CustomerFormScreenState extends State<CustomerFormScreen> {
                 ? 'Data pelanggan berhasil diperbarui'
                 : 'Pelanggan berhasil ditambahkan',
           ),
-          backgroundColor: _green,
+          backgroundColor: AppColors.primary,
         ),
       );
 
@@ -106,36 +102,6 @@ class _CustomerFormScreenState extends State<CustomerFormScreen> {
     }
   }
 
-  InputDecoration _inputDecoration(String hint) {
-    return InputDecoration(
-      hintText: hint,
-      hintStyle: const TextStyle(color: _hintColor, fontSize: 16),
-      filled: true,
-      fillColor: Colors.white,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 22),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(20),
-        borderSide: const BorderSide(color: _borderColor),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(20),
-        borderSide: const BorderSide(color: _borderColor),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(20),
-        borderSide: const BorderSide(color: _green, width: 1.5),
-      ),
-      errorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(20),
-        borderSide: const BorderSide(color: Colors.red),
-      ),
-      focusedErrorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(20),
-        borderSide: const BorderSide(color: Colors.red, width: 1.5),
-      ),
-    );
-  }
-
   Widget _buildLabel(String label) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
@@ -144,7 +110,7 @@ class _CustomerFormScreenState extends State<CustomerFormScreen> {
         style: const TextStyle(
           fontSize: 16,
           fontWeight: FontWeight.w600,
-          color: _textColor,
+          color: AppColors.textPrimary,
         ),
       ),
     );
@@ -164,10 +130,10 @@ class _CustomerFormScreenState extends State<CustomerFormScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             _buildLabel('Nama pelanggan *'),
-            TextFormField(
+            AppTextField(
               controller: _namaController,
               textCapitalization: TextCapitalization.words,
-              decoration: _inputDecoration('Nama lengkap'),
+              hintText: 'Nama lengkap',
               validator: (value) => AppValidators.validateRequired(
                 value,
                 fieldName: 'Nama pelanggan',
@@ -176,23 +142,23 @@ class _CustomerFormScreenState extends State<CustomerFormScreen> {
             const SizedBox(height: 32),
 
             _buildLabel('Nomor WhatsApp *'),
-            TextFormField(
+            AppTextField(
               controller: _noWaController,
               keyboardType: TextInputType.phone,
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              decoration: _inputDecoration('08xxxxxxxxxx'),
+              hintText: '08xxxxxxxxxx',
               validator: AppValidators.validatePhone,
             ),
             const SizedBox(height: 32),
 
             _buildLabel('Alamat (opsional)'),
-            TextFormField(
+            AppTextField(
               controller: _alamatController,
               textCapitalization: TextCapitalization.sentences,
               keyboardType: TextInputType.multiline,
               minLines: 3,
               maxLines: 4,
-              decoration: _inputDecoration('Alamat pelanggan'),
+              hintText: 'Alamat pelanggan',
             ),
           ],
         ),
@@ -209,9 +175,9 @@ class _CustomerFormScreenState extends State<CustomerFormScreen> {
             child: OutlinedButton(
               onPressed: _isSaving ? null : () => Navigator.pop(context),
               style: OutlinedButton.styleFrom(
-                foregroundColor: _textColor,
+                foregroundColor: AppColors.textPrimary,
                 backgroundColor: Colors.white,
-                side: const BorderSide(color: _borderColor),
+                side: const BorderSide(color: AppColors.inputBorder),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(20),
                 ),
@@ -230,7 +196,7 @@ class _CustomerFormScreenState extends State<CustomerFormScreen> {
             child: ElevatedButton(
               onPressed: _isSaving ? null : _saveCustomer,
               style: ElevatedButton.styleFrom(
-                backgroundColor: _green,
+                backgroundColor: AppColors.primary,
                 foregroundColor: Colors.white,
                 elevation: 4,
                 shape: RoundedRectangleBorder(
@@ -263,10 +229,10 @@ class _CustomerFormScreenState extends State<CustomerFormScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _background,
+      backgroundColor: AppColors.background,
       appBar: AppBar(
-        backgroundColor: _background,
-        surfaceTintColor: _background,
+        backgroundColor: AppColors.background,
+        surfaceTintColor: AppColors.background,
         elevation: 0,
         automaticallyImplyLeading: false,
         toolbarHeight: 100,
@@ -291,7 +257,7 @@ class _CustomerFormScreenState extends State<CustomerFormScreen> {
                 onPressed: () => Navigator.pop(context),
                 icon: const Icon(
                   Icons.arrow_back_ios_new,
-                  color: _textColor,
+                  color: AppColors.textPrimary,
                   size: 22,
                 ),
               ),

@@ -6,6 +6,10 @@ import 'core/services/supabase_client.dart';
 import 'features/auth/screens/login_screen.dart';
 import 'features/auth/screens/register_screen.dart';
 import 'features/auth/screens/splash_screen.dart';
+import 'features/customers/models/customer.dart';
+import 'features/customers/screens/customer_form_screen.dart';
+import 'features/customers/screens/customer_detail_screen.dart';
+import 'features/customers/screens/customer_list_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -13,10 +17,38 @@ Future<void> main() async {
   await _checkSupabase();
   runApp(
     NotaKilatApp(
+      tabBuilders: {
+        MainTab.customers: (_) => const CustomerListScreen(),
+      },
       pageBuilders: {
         AppRoutes.splash: (_) => const SplashScreen(),
         AppRoutes.login: (_) => const LoginScreen(),
         AppRoutes.register: (_) => const RegisterScreen(),
+        AppRoutes.createCustomer: (_) => const CustomerFormScreen(),
+        AppRoutes.editCustomer: (context) {
+          final customer =
+              ModalRoute.of(context)!.settings.arguments as Customer;
+          return CustomerFormScreen(customer: customer);
+        },
+        AppRoutes.customerDetail: (context) {
+          final customer =
+              ModalRoute.of(context)!.settings.arguments as Customer;
+
+          return CustomerDetailScreen(
+            customer: customer,
+            onEdit: () async {
+              final saved = await Navigator.pushNamed<bool>(
+                context,
+                AppRoutes.editCustomer,
+                arguments: customer,
+              );
+
+              if (saved == true && context.mounted) {
+                Navigator.pop(context, true);
+              }
+            },
+          );
+        },
       },
     ),
   );
