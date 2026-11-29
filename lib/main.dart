@@ -44,7 +44,7 @@ Future<void> main() async {
         ),
         AppRoutes.editProduct: (context) => ProductFormScreen(
           product: ModalRoute.of(context)!.settings.arguments as Product?,
-        ),
+        ), 
         AppRoutes.createTransaction: (_) => const CreateTransactionScreen(),
         AppRoutes.transactionDetail: (context) {
           final id = ModalRoute.of(context)?.settings.arguments;

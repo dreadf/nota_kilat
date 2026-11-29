@@ -25,6 +25,7 @@ class TransactionListScreen extends StatefulWidget {
 
 class _TransactionListScreenState extends State<TransactionListScreen> {
   late Future<List<Transaction>> _future;
+  final _searchController = TextEditingController();
   String _query = '';
   PaymentStatus? _status;
 
@@ -34,10 +35,36 @@ class _TransactionListScreenState extends State<TransactionListScreen> {
     _future = widget.service.getTransactions();
   }
 
-  void _reload() {
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _reload() async {
+    final future = widget.service.getTransactions();
+
     setState(() {
-      _future = widget.service.getTransactions();
+      _future = future;
     });
+
+    try {
+      await future;
+    } catch (_) {
+      // Error ditampilkan oleh FutureBuilder.
+    }
+  }
+
+  Future<void> _openDetail(String id) async {
+    await Navigator.pushNamed<void>(
+      context,
+      AppRoutes.transactionDetail,
+      arguments: id,
+    );
+
+    if (mounted) {
+      await _reload();
+    }
   }
 
   @override
@@ -71,6 +98,7 @@ class _TransactionListScreenState extends State<TransactionListScreen> {
 
             if (snapshot.hasError) {
               final error = snapshot.error;
+
               return SingleChildScrollView(
                 child: ErrorView(
                   title: 'Gagal memuat transaksi',
@@ -84,6 +112,7 @@ class _TransactionListScreenState extends State<TransactionListScreen> {
 
             final all = snapshot.data ?? const <Transaction>[];
             final query = _query.trim().toLowerCase();
+
             final shown = all.where((transaction) {
               final matchesQuery =
                   transaction.nomor.toLowerCase().contains(query) ||
@@ -95,105 +124,113 @@ class _TransactionListScreenState extends State<TransactionListScreen> {
                   (_status == null || transaction.status == _status);
             }).toList();
 
-            return CustomScrollView(
-              keyboardDismissBehavior:
-                  ScrollViewKeyboardDismissBehavior.onDrag,
-              slivers: [
-                SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-                  sliver: SliverToBoxAdapter(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        SearchField(
-                          hint: 'Cari nomor atau pelanggan...',
-                          onChanged: (value) => setState(() => _query = value),
-                        ),
-                        const SizedBox(height: 8),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                '${shown.length} transaksi',
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: colors.onSurfaceVariant,
+            return RefreshIndicator(
+              onRefresh: _reload,
+              child: CustomScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                slivers: [
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                    sliver: SliverToBoxAdapter(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          SearchField(
+                            controller: _searchController,
+                            hint: 'Cari nomor atau pelanggan...',
+                            onChanged: (value) {
+                              setState(() => _query = value);
+                            },
+                          ),
+                          const SizedBox(height: 8),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  '${shown.length} transaksi',
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: colors.onSurfaceVariant,
+                                  ),
                                 ),
                               ),
-                            ),
-                            const SizedBox(width: 8),
-                            Flexible(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.end,
-                                children: [
-                                  TextButton(
-                                    onPressed: () async {
-                                      final saved =
-                                          await Navigator.pushNamed<bool>(
-                                        context,
-                                        AppRoutes.createTransaction,
-                                      );
+                              const SizedBox(width: 8),
+                              Flexible(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  children: [
+                                    TextButton(
+                                      onPressed: () async {
+                                        final saved =
+                                            await Navigator.pushNamed<bool>(
+                                          context,
+                                          AppRoutes.createTransaction,
+                                        );
 
-                                      if (saved == true) {
-                                        _reload();
-                                      }
-                                    },
-                                    child: const Text('+ Tambah Transaksi'),
-                                  ),
-                                ],
+                                        if (saved == true) {
+                                          await _reload();
+                                        }
+                                      },
+                                      child: const Text(
+                                        '+ Tambah Transaksi',
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-                        SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          child: Row(
-                            children: [
-                              _filter('Semua', null),
-                              _filter('Belum Dibayar', PaymentStatus.unpaid),
-                              _filter(
-                                'Dibayar Sebagian',
-                                PaymentStatus.partiallyPaid,
-                              ),
-                              _filter('Lunas', PaymentStatus.paid),
                             ],
                           ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                if (shown.isEmpty)
-                  SliverFillRemaining(
-                    hasScrollBody: false,
-                    child: EmptyView(
-                      icon: Icons.receipt_long_outlined,
-                      title: all.isEmpty
-                          ? 'Belum ada transaksi'
-                          : 'Transaksi tidak ditemukan',
-                      message: all.isEmpty
-                          ? 'Transaksi yang tersimpan akan tampil di sini.'
-                          : 'Coba kata pencarian atau filter status lainnya.',
-                    ),
-                  )
-                else
-                  SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                    sliver: SliverList.separated(
-                      itemCount: shown.length,
-                      separatorBuilder: (_, _) =>
-                          const SizedBox(height: 10),
-                      itemBuilder: (_, index) => TransactionCard(
-                        transaction: shown[index],
-                        onTap: () => Navigator.pushNamed<void>(
-                          context,
-                          AppRoutes.transactionDetail,
-                          arguments: shown[index].id,
-                        ),
+                          const SizedBox(height: 12),
+                          SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            child: Row(
+                              children: [
+                                _filter('Semua', null),
+                                _filter(
+                                  'Belum Dibayar',
+                                  PaymentStatus.unpaid,
+                                ),
+                                _filter(
+                                  'Dibayar Sebagian',
+                                  PaymentStatus.partiallyPaid,
+                                ),
+                                _filter('Lunas', PaymentStatus.paid),
+                              ],
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
-              ],
+                  if (shown.isEmpty)
+                    SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: EmptyView(
+                        icon: Icons.receipt_long_outlined,
+                        title: all.isEmpty
+                            ? 'Belum ada transaksi'
+                            : 'Transaksi tidak ditemukan',
+                        message: all.isEmpty
+                            ? 'Transaksi yang tersimpan akan tampil di sini.'
+                            : 'Coba kata pencarian atau filter status lainnya.',
+                      ),
+                    )
+                  else
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                      sliver: SliverList.separated(
+                        itemCount: shown.length,
+                        separatorBuilder: (_, _) =>
+                            const SizedBox(height: 10),
+                        itemBuilder: (_, index) => TransactionCard(
+                          transaction: shown[index],
+                          onTap: () => _openDetail(shown[index].id),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
             );
           },
         ),
