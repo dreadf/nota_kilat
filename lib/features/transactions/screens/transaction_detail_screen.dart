@@ -1,13 +1,18 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:printing/printing.dart';
 
+import '../../../core/routing/app_routes.dart';
 import '../../../core/services/service_exception.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/utils/payment_status.dart';
+import '../../../core/widgets/confirm_delete_dialog.dart';
 import '../../../core/widgets/empty_view.dart';
 import '../../../core/widgets/error_view.dart';
 import '../../../core/widgets/loading_view.dart';
 import '../../profile/services/profile_service.dart';
 import '../models/transaction.dart';
+import '../services/invoice_pdf_service.dart';
 import '../services/transaction_service.dart';
 import '../widgets/transaction_invoice.dart';
 
@@ -17,11 +22,13 @@ class TransactionDetailScreen extends StatefulWidget {
     required this.transactionId,
     this.service = const TransactionService(),
     this.profileService = const ProfileService(),
+    this.pdfService = const InvoicePdfService(),
   });
 
   final String transactionId;
   final TransactionService service;
   final ProfileService profileService;
+  final InvoicePdfService pdfService;
 
   @override
   State<TransactionDetailScreen> createState() =>
@@ -30,6 +37,10 @@ class TransactionDetailScreen extends StatefulWidget {
 
 class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
   late Future<Transaction?> _future;
+  final _shareButtonKey = GlobalKey();
+  bool _sharing = false;
+  bool _confirmingDelete = false;
+  bool _deleting = false;
 
   @override
   void initState() {
@@ -51,6 +62,100 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
       if (missingMessages.contains(error.message)) return null;
       rethrow;
     }
+  }
+
+  Future<void> _shareInvoice(Transaction transaction) async {
+    if (_sharing || _confirmingDelete || _deleting) return;
+    final box =
+        _shareButtonKey.currentContext?.findRenderObject() as RenderBox?;
+    final bounds = box != null && box.hasSize
+        ? box.localToGlobal(Offset.zero) & box.size
+        : null;
+    setState(() => _sharing = true);
+    try {
+      final business = widget.profileService.current();
+      final font = await rootBundle.load('assets/fonts/PlusJakartaSans.ttf');
+      if (!mounted) return;
+      final bytes = await widget.pdfService.generate(
+        transaction: transaction,
+        businessName: business?.namaUsaha ?? 'NotaKilat',
+        businessPhone: business?.noWa,
+        businessAddress: business?.alamatUsaha,
+        fontData: font,
+      );
+      if (!mounted) return;
+      final number = transaction.nomor.replaceAll(
+        RegExp(r'[^a-zA-Z0-9_-]'),
+        '_',
+      );
+      final shared = await Printing.sharePdf(
+        bytes: bytes,
+        filename: 'nota-$number.pdf',
+        bounds: bounds,
+      );
+      if (!shared) _showShareError();
+    } catch (_) {
+      _showShareError();
+    } finally {
+      if (mounted) setState(() => _sharing = false);
+    }
+  }
+
+  Future<void> _deleteTransaction(Transaction transaction) async {
+    if (_sharing || _confirmingDelete || _deleting) return;
+    setState(() => _confirmingDelete = true);
+    var deleted = false;
+    try {
+      final confirmed = await ConfirmDeleteDialog.show(
+        context,
+        title: 'Hapus transaksi?',
+        message:
+            'Transaksi ${transaction.nomor}, item, dan seluruh pembayarannya '
+            'akan dihapus. Stok produk akan dikembalikan. '
+            'Tindakan ini tidak dapat dibatalkan.',
+      );
+      if (!mounted || !confirmed) return;
+      setState(() {
+        _confirmingDelete = false;
+        _deleting = true;
+      });
+      await widget.service.deleteTransaction(transaction.id);
+      deleted = true;
+      if (!mounted) return;
+      final navigator = Navigator.of(context);
+      if (navigator.canPop()) {
+        navigator.pop<void>();
+      } else {
+        navigator.pushReplacementNamed<void, void>(AppRoutes.transactions);
+      }
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            error is ServiceException
+                ? error.message
+                : 'Transaksi belum bisa dihapus. Silakan coba lagi.',
+          ),
+        ),
+      );
+    } finally {
+      if (mounted && !deleted) {
+        setState(() {
+          _confirmingDelete = false;
+          _deleting = false;
+        });
+      }
+    }
+  }
+
+  void _showShareError() {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Nota belum berhasil dibagikan. Silakan coba lagi.'),
+      ),
+    );
   }
 
   void _reload() {
@@ -82,7 +187,7 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
                   borderRadius: BorderRadius.circular(10),
                 ),
               ),
-              onPressed: () => Navigator.maybePop(context),
+              onPressed: _deleting ? null : () => Navigator.maybePop(context),
               icon: const Icon(Icons.chevron_left),
             ),
             title: Column(
@@ -108,11 +213,14 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
               ],
             ),
           ),
-          body: SafeArea(
-            top: false,
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-              child: _content(snapshot, transaction),
+          body: PopScope(
+            canPop: !_deleting,
+            child: SafeArea(
+              top: false,
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+                child: _content(snapshot, transaction),
+              ),
             ),
           ),
         );
@@ -246,10 +354,21 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
           children: [
             Expanded(
               child: FilledButton.tonalIcon(
-                onPressed: null,
-                icon: const Icon(Icons.share_outlined, size: 18),
+                key: _shareButtonKey,
+                onPressed: _sharing || _confirmingDelete || _deleting
+                    ? null
+                    : () => _shareInvoice(transaction),
+                icon: _sharing
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.share_outlined, size: 18),
                 label: const Text('Bagikan Nota', textAlign: TextAlign.center),
                 style: FilledButton.styleFrom(
+                  backgroundColor: colors.secondaryContainer,
+                  foregroundColor: colors.primary,
                   disabledBackgroundColor: colors.secondaryContainer,
                   disabledForegroundColor: colors.primary.withValues(
                     alpha: 0.5,
@@ -263,13 +382,23 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
             const SizedBox(width: 10),
             Expanded(
               child: FilledButton.tonalIcon(
-                onPressed: null,
-                icon: const Icon(Icons.delete_outline, size: 18),
+                onPressed: _sharing || _confirmingDelete || _deleting
+                    ? null
+                    : () => _deleteTransaction(transaction),
+                icon: _deleting
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.delete_outline, size: 18),
                 label: const Text('Hapus'),
                 style: FilledButton.styleFrom(
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(10),
                   ),
+                  backgroundColor: colors.errorContainer,
+                  foregroundColor: colors.onErrorContainer,
                   disabledBackgroundColor: colors.errorContainer,
                   disabledForegroundColor: colors.onErrorContainer.withValues(
                     alpha: 0.5,
