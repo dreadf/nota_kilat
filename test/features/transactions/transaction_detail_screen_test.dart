@@ -168,7 +168,9 @@ void main() {
         if (find
             .descendant(
               of: find.byWidget(button),
-              matching: find.textContaining(RegExp(r'^(Bagikan Nota|Hapus)$')),
+              matching: find.textContaining(
+                RegExp(r'^(Bagikan Nota|Hapus|Catat Pembayaran)$'),
+              ),
             )
             .evaluate()
             .isNotEmpty) {
