@@ -1,0 +1,285 @@
+import 'package:flutter/material.dart';
+
+import '../../../core/services/service_exception.dart';
+import '../../../core/utils/formatters.dart';
+import '../../../core/utils/payment_status.dart';
+import '../../../core/widgets/empty_view.dart';
+import '../../../core/widgets/error_view.dart';
+import '../../../core/widgets/loading_view.dart';
+import '../../profile/services/profile_service.dart';
+import '../models/transaction.dart';
+import '../services/transaction_service.dart';
+import '../widgets/transaction_invoice.dart';
+
+class TransactionDetailScreen extends StatefulWidget {
+  const TransactionDetailScreen({
+    super.key,
+    required this.transactionId,
+    this.service = const TransactionService(),
+    this.profileService = const ProfileService(),
+  });
+
+  final String transactionId;
+  final TransactionService service;
+  final ProfileService profileService;
+
+  @override
+  State<TransactionDetailScreen> createState() =>
+      _TransactionDetailScreenState();
+}
+
+class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
+  late Future<Transaction?> _future;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = _load();
+  }
+
+  Future<Transaction?> _load() async {
+    if (widget.transactionId.trim().isEmpty) return null;
+    try {
+      return await widget.service.getTransaction(widget.transactionId);
+    } on ServiceException catch (error) {
+      // Service mempertahankan pesan, tetapi tidak menyertakan kode PostgREST.
+      const missingMessages = {
+        'Cannot coerce the result to a single JSON object',
+        'JSON object requested, multiple (or no) rows returned',
+        'Transaksi tidak ditemukan',
+      };
+      if (missingMessages.contains(error.message)) return null;
+      rethrow;
+    }
+  }
+
+  void _reload() {
+    setState(() {
+      _future = _load();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    return FutureBuilder<Transaction?>(
+      future: _future,
+      builder: (context, snapshot) {
+        final transaction =
+            snapshot.connectionState == ConnectionState.done &&
+                !snapshot.hasError
+            ? snapshot.data
+            : null;
+        return Scaffold(
+          appBar: AppBar(
+            leading: IconButton(
+              tooltip: 'Kembali',
+              style: IconButton.styleFrom(
+                backgroundColor: colors.surfaceContainer,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+              onPressed: () => Navigator.maybePop(context),
+              icon: const Icon(Icons.chevron_left),
+            ),
+            title: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (transaction != null)
+                  Text(
+                    transaction.nomor,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: colors.onSurfaceVariant,
+                      fontWeight: FontWeight.w400,
+                    ),
+                  ),
+                Text(
+                  'Detail Transaksi',
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    color: colors.onSurface,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          body: SafeArea(
+            top: false,
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+              child: _content(snapshot, transaction),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _content(
+    AsyncSnapshot<Transaction?> snapshot,
+    Transaction? transaction,
+  ) {
+    if (snapshot.connectionState != ConnectionState.done) {
+      return const LoadingView(message: 'Memuat detail transaksi...');
+    }
+    if (snapshot.hasError) {
+      final error = snapshot.error;
+      return ErrorView(
+        title: 'Gagal memuat detail transaksi',
+        message: error is ServiceException
+            ? error.message
+            : 'Detail transaksi belum bisa dimuat. Silakan coba lagi.',
+        onRetry: _reload,
+      );
+    }
+    if (transaction == null) {
+      return const EmptyView(
+        icon: Icons.receipt_long_outlined,
+        title: 'Transaksi tidak ditemukan',
+        message: 'Transaksi ini sudah tidak tersedia atau tidak dapat diakses.',
+      );
+    }
+
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final payments = [...transaction.payments]
+      ..sort((a, b) {
+        final byDate = b.tanggal.compareTo(a.tanggal);
+        return byDate != 0 ? byDate : b.id.compareTo(a.id);
+      });
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TransactionInvoice(
+          transaction: transaction,
+          business: widget.profileService.current(),
+        ),
+        if (payments.isNotEmpty) ...[
+          const SizedBox(height: 24),
+          Text(
+            'Riwayat pembayaran',
+            style: theme.textTheme.titleSmall?.copyWith(
+              color: colors.onSurface,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 12),
+          for (final payment in payments)
+            Card(
+              key: ValueKey('payment-${payment.id}'),
+              margin: const EdgeInsets.only(bottom: 12),
+              elevation: 0,
+              color: colors.surfaceContainer,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+                side: BorderSide(color: colors.outline),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: colors.secondaryContainer,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Icon(Icons.check, color: colors.primary, size: 18),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            formatRupiah(payment.nominal),
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              color: colors.onSurface,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          Text(
+                            formatTanggal(payment.tanggal),
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: colors.onSurfaceVariant,
+                              fontWeight: FontWeight.w400,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const IconButton(
+                      tooltip: 'Hapus pembayaran belum tersedia',
+                      onPressed: null,
+                      icon: Icon(Icons.delete_outline, size: 18),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+        const SizedBox(height: 16),
+        if (transaction.status != PaymentStatus.paid) ...[
+          FilledButton.icon(
+            onPressed: null,
+            icon: const Icon(Icons.account_balance_wallet_outlined, size: 18),
+            label: const Text('Catat Pembayaran'),
+            style: FilledButton.styleFrom(
+              padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
+              disabledBackgroundColor: colors.primary.withValues(alpha: 0.5),
+              disabledForegroundColor: colors.onPrimary,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+        ],
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: FilledButton.tonalIcon(
+                onPressed: null,
+                icon: const Icon(Icons.share_outlined, size: 18),
+                label: const Text('Bagikan Nota', textAlign: TextAlign.center),
+                style: FilledButton.styleFrom(
+                  disabledBackgroundColor: colors.secondaryContainer,
+                  disabledForegroundColor: colors.primary.withValues(
+                    alpha: 0.5,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: FilledButton.tonalIcon(
+                onPressed: null,
+                icon: const Icon(Icons.delete_outline, size: 18),
+                label: const Text('Hapus'),
+                style: FilledButton.styleFrom(
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  disabledBackgroundColor: colors.errorContainer,
+                  disabledForegroundColor: colors.onErrorContainer.withValues(
+                    alpha: 0.5,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}

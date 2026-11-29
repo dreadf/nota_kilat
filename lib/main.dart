@@ -12,6 +12,8 @@ import 'features/products/screens/product_list_screen.dart';
 import 'features/profile/models/business_profile.dart';
 import 'features/profile/screens/profile_screen.dart';
 import 'features/profile/services/profile_service.dart';
+import 'features/transactions/screens/transaction_list_screen.dart';
+import 'features/transactions/screens/transaction_detail_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -34,7 +36,10 @@ Future<void> main() async {
         // AppRoutes.customerDetail: (_) => const CustomerDetailScreen(),
         // AppRoutes.editCustomer: (_) => const CustomerFormScreen(),
         // AppRoutes.createTransaction: (_) => const CreateTransactionScreen(),
-        // AppRoutes.transactionDetail: (_) => const TransactionDetailScreen(),
+        AppRoutes.transactionDetail: (context) {
+          final id = ModalRoute.of(context)?.settings.arguments;
+          return TransactionDetailScreen(transactionId: id is String ? id : '');
+        },
       },
       tabBuilders: {
         // Nama usaha ikut berubah setelah disimpan di layar Profil.
@@ -48,7 +53,7 @@ Future<void> main() async {
             );
           },
         ),
-        // MainTab.transactions: (_) => const TransactionListScreen(),
+        MainTab.transactions: (_) => const TransactionListScreen(),
         MainTab.customers: (_) => const CustomerListScreen(),
         MainTab.products: (_) => const ProductListScreen(),
       },
