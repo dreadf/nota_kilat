@@ -12,7 +12,10 @@ void main() {
     NotaKilatApp(
       initialRoute: AppRoutes.dashboard,
       tabBuilders: {
-        MainTab.dashboard: (_) => const DashboardScreen(),
+        MainTab.dashboard: (_) => const DashboardScreen(
+          preview: true,
+          businessName: 'Toko Laras',
+        ),
         MainTab.products: (_) => const ProductListScreen(),
         MainTab.customers: (_) => const CustomerListScreen(),
       },
