@@ -70,6 +70,102 @@ Future<void> _open(WidgetTester tester, TransactionService service) async {
 }
 
 void main() {
+  testWidgets('refreshes after detail while keeping search and status filter', (
+    tester,
+  ) async {
+    var rows = [_transaction('0001', 'Nadia Putri', paid: 200000)];
+    final service = _TransactionService(() async => rows);
+    await _open(tester, service);
+    await tester.enterText(find.byType(TextField), 'Nadia');
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Dibayar Sebagian'));
+    await tester.pump();
+    await tester.tap(find.text('Nadia Putri'));
+    await tester.pumpAndSettle();
+    rows = [_transaction('0001', 'Nadia Putri', paid: 437000)];
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(service.calls, 2);
+    expect(find.text('Nadia'), findsOneWidget);
+    expect(
+      tester
+          .widget<ChoiceChip>(
+            find.widgetWithText(ChoiceChip, 'Dibayar Sebagian'),
+          )
+          .selected,
+      isTrue,
+    );
+    expect(find.text('0 transaksi'), findsOneWidget);
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Lunas'));
+    await tester.pump();
+    expect(find.text('1 transaksi'), findsOneWidget);
+    expect(find.text('Nadia Putri'), findsOneWidget);
+  });
+
+  testWidgets('pull refresh works on an empty list', (tester) async {
+    var rows = <Transaction>[];
+    final service = _TransactionService(() async => rows);
+    await _open(tester, service);
+    rows = [_transaction('0001', 'Nadia Putri')];
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, 400));
+    await tester.pumpAndSettle();
+    expect(service.calls, 2);
+    expect(find.text('Nadia Putri'), findsOneWidget);
+  });
+
+  testWidgets('latest refresh wins when older request completes later', (
+    tester,
+  ) async {
+    final older = Completer<List<Transaction>>();
+    final newer = Completer<List<Transaction>>();
+    var requests = 0;
+    final service = _TransactionService(() {
+      requests++;
+      if (requests == 1) {
+        return Future.value([_transaction('0001', 'Data awal')]);
+      }
+      return requests == 2 ? older.future : newer.future;
+    });
+    await _open(tester, service);
+    final refresh = tester
+        .widget<RefreshIndicator>(find.byType(RefreshIndicator))
+        .onRefresh;
+    final first = refresh();
+    await tester.pump();
+    final second = refresh();
+    await tester.pump();
+    newer.complete([_transaction('0003', 'Data terbaru')]);
+    await second;
+    await tester.pumpAndSettle();
+    expect(find.text('Data terbaru'), findsOneWidget);
+    older.complete([_transaction('0002', 'Data usang')]);
+    await first;
+    await tester.pumpAndSettle();
+    expect(find.text('Data terbaru'), findsOneWidget);
+    expect(find.text('Data usang'), findsNothing);
+  });
+
+  testWidgets('refresh error can retry without losing search', (tester) async {
+    var fail = false;
+    final service = _TransactionService(() async {
+      if (fail) throw const ServiceException('Koneksi terputus');
+      return [_transaction('0001', 'Nadia Putri')];
+    });
+    await _open(tester, service);
+    await tester.enterText(find.byType(TextField), 'Nadia');
+    await tester.pump();
+    fail = true;
+    await tester
+        .widget<RefreshIndicator>(find.byType(RefreshIndicator))
+        .onRefresh();
+    await tester.pumpAndSettle();
+    expect(find.text('Koneksi terputus'), findsOneWidget);
+    fail = false;
+    await tester.tap(find.text('Coba Lagi'));
+    await tester.pumpAndSettle();
+    expect(find.text('Nadia'), findsOneWidget);
+    expect(find.text('1 transaksi'), findsOneWidget);
+  });
+
   testWidgets(
     'shows payment status and invoice total and navigates with the transaction ID',
     (tester) async {
@@ -93,7 +189,7 @@ void main() {
       await tester.pageBack();
       await tester.pumpAndSettle();
       expect(find.byType(TransactionListScreen), findsOneWidget);
-      expect(service.calls, 1);
+      expect(service.calls, 2);
     },
   );
 
