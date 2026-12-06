@@ -67,10 +67,14 @@ class _CreateTransactionScreenState extends State<CreateTransactionScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+
     if (_readInitialCustomer) return;
     _readInitialCustomer = true;
+
     final argument = ModalRoute.of(context)?.settings.arguments;
-    if (argument is Customer) _initialCustomerId = argument.id;
+    if (argument is Customer) {
+      _initialCustomerId = argument.id;
+    }
   }
 
   @override
@@ -81,6 +85,11 @@ class _CreateTransactionScreenState extends State<CreateTransactionScreen> {
     _dpController.dispose();
     _noteController.dispose();
     super.dispose();
+  }
+
+  void _refreshAmounts() {
+    if (!mounted) return;
+    setState(() {});
   }
 
   Future<void> _loadData() async {
@@ -94,9 +103,11 @@ class _CreateTransactionScreenState extends State<CreateTransactionScreen> {
 
       setState(() {
         _customers = results[0] as List<Customer>;
+
         if (_customers.any((customer) => customer.id == _initialCustomerId)) {
           _customerId = _initialCustomerId;
         }
+
         _products = results[1] as List<Product>;
         _loadingData = false;
         _loadError = null;
@@ -115,42 +126,42 @@ class _CreateTransactionScreenState extends State<CreateTransactionScreen> {
       _products.where((product) => (_quantities[product.id] ?? 0) > 0).toList();
 
   int get _subtotal => _selectedProducts.fold<int>(
-    0,
-    (total, product) => total + product.harga * (_quantities[product.id] ?? 0),
-  );
+        0,
+        (total, product) =>
+            total + product.harga * (_quantities[product.id] ?? 0),
+      );
 
   int get _discountValue => MoneyTextField.parse(_discountController.text);
 
   int get _discountRupiah => DiscountCalculator.toRupiah(
-    subtotal: _subtotal,
-    type: _discountType,
-    value: _discountValue,
-  );
+        subtotal: _subtotal,
+        type: _discountType,
+        value: _discountValue,
+      );
 
   int get _total => _subtotal - _discountRupiah;
 
   int get _dp => MoneyTextField.parse(_dpController.text);
 
   String? get _discountError => DiscountCalculator.validate(
-    subtotal: _subtotal,
-    type: _discountType,
-    value: _discountValue,
-  );
+        subtotal: _subtotal,
+        type: _discountType,
+        value: _discountValue,
+      );
 
   String? get _dpError {
     if (_dp < 0) return 'DP tidak boleh negatif';
+
     if (_discountError == null && _dp > _total) {
       return 'DP tidak boleh melebihi total transaksi';
     }
-    return null;
-  }
 
-  void _refreshAmounts() {
-    setState(() {});
+    return null;
   }
 
   void _changeQuantity(Product product, int change) {
     if (_saving) return;
+
     final current = _quantities[product.id] ?? 0;
     final next = (current + change).clamp(0, product.stok);
 
@@ -163,19 +174,36 @@ class _CreateTransactionScreenState extends State<CreateTransactionScreen> {
     });
   }
 
-  Future<DateTime?> _pickDate(DateTime initialDate) {
-    final today = DateUtils.dateOnly(DateTime.now());
+  Future<DateTime?> _pickDate({
+    required DateTime initialDate,
+    required DateTime firstDate,
+    required DateTime lastDate,
+  }) {
+    var safeInitialDate = DateUtils.dateOnly(initialDate);
+
+    if (safeInitialDate.isBefore(firstDate)) {
+      safeInitialDate = firstDate;
+    } else if (safeInitialDate.isAfter(lastDate)) {
+      safeInitialDate = lastDate;
+    }
 
     return showDatePicker(
       context: context,
-      initialDate: initialDate.isBefore(today) ? today : initialDate,
-      firstDate: today,
-      lastDate: DateTime(today.year + 5),
+      initialDate: safeInitialDate,
+      firstDate: firstDate,
+      lastDate: lastDate,
     );
   }
 
   Future<void> _selectTransactionDate() async {
-    final selected = await _pickDate(_date);
+    final today = DateUtils.dateOnly(DateTime.now());
+
+    final selected = await _pickDate(
+      initialDate: _date,
+      firstDate: DateTime(1900, 1, 1),
+      lastDate: today,
+    );
+
     if (selected == null || !mounted) return;
 
     setState(() {
@@ -188,7 +216,19 @@ class _CreateTransactionScreenState extends State<CreateTransactionScreen> {
   }
 
   Future<void> _selectDueDate() async {
-    final selected = await _pickDate(_dueDate ?? _date);
+    final today = DateUtils.dateOnly(DateTime.now());
+    final lastAllowedDate = DateTime(today.year + 5, today.month, today.day);
+
+    final initialDate = _dueDate == null || _dueDate!.isBefore(_date)
+        ? _date
+        : _dueDate!;
+
+    final selected = await _pickDate(
+      initialDate: initialDate,
+      firstDate: _date,
+      lastDate: lastAllowedDate,
+    );
+
     if (selected == null || !mounted) return;
 
     setState(() => _dueDate = DateUtils.dateOnly(selected));
@@ -200,6 +240,7 @@ class _CreateTransactionScreenState extends State<CreateTransactionScreen> {
 
   Future<void> _save() async {
     if (_saving) return;
+
     FocusScope.of(context).unfocus();
 
     if (!_formKey.currentState!.validate()) return;
@@ -252,6 +293,7 @@ class _CreateTransactionScreenState extends State<CreateTransactionScreen> {
       Navigator.pop(context, true);
     } catch (error) {
       if (!mounted) return;
+
       setState(() => _saving = false);
       _showMessage(error.toString());
     }
@@ -273,118 +315,118 @@ class _CreateTransactionScreenState extends State<CreateTransactionScreen> {
       body: _loadingData
           ? const Center(child: CircularProgressIndicator())
           : _loadError != null
-          ? _LoadError(
-              message: _loadError!,
-              onRetry: () {
-                setState(() {
-                  _loadingData = true;
-                  _loadError = null;
-                });
-                _loadData();
-              },
-            )
-          : Form(
-              key: _formKey,
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
-                children: [
-                  const _SectionTitle(title: 'Informasi Transaksi'),
-                  const SizedBox(height: 16),
-                  _customerField(theme, colors),
-                  const SizedBox(height: 16),
-                  _dateField(
-                    label: 'Tanggal Transaksi',
-                    value: _formatDate(_date),
-                    onTap: _selectTransactionDate,
-                  ),
-                  const SizedBox(height: 16),
-                  _dateField(
-                    label: 'Jatuh Tempo (opsional)',
-                    value: _dueDate == null
-                        ? 'Pilih tanggal'
-                        : _formatDate(_dueDate!),
-                    onTap: _selectDueDate,
-                    onClear: _dueDate == null
-                        ? null
-                        : () => setState(() => _dueDate = null),
-                  ),
-                  const SizedBox(height: 24),
-                  const _SectionTitle(title: 'Produk'),
-                  const SizedBox(height: 12),
-                  if (_products.isEmpty)
-                    const _InfoCard(
-                      message: 'Belum ada produk yang bisa dipilih.',
-                    )
-                  else
-                    ..._products.map(_productTile),
-                  const SizedBox(height: 24),
-                  const _SectionTitle(title: 'Diskon dan Pembayaran'),
-                  const SizedBox(height: 16),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+              ? _LoadError(
+                  message: _loadError!,
+                  onRetry: () {
+                    setState(() {
+                      _loadingData = true;
+                      _loadError = null;
+                    });
+                    _loadData();
+                  },
+                )
+              : Form(
+                  key: _formKey,
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
                     children: [
-                      Expanded(child: _discountTypeField()),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        flex: 2,
-                        child: MoneyTextField(
-                          label: 'Nilai Diskon',
-                          controller: _discountController,
-                          enabled: !_saving,
-                          hint: '0',
-                          textInputAction: TextInputAction.done,
+                      const _SectionTitle(title: 'Informasi Transaksi'),
+                      const SizedBox(height: 16),
+                      _customerField(theme, colors),
+                      const SizedBox(height: 16),
+                      _dateField(
+                        label: 'Tanggal Transaksi',
+                        value: _formatDate(_date),
+                        onTap: _selectTransactionDate,
+                      ),
+                      const SizedBox(height: 16),
+                      _dateField(
+                        label: 'Jatuh Tempo (opsional)',
+                        value: _dueDate == null
+                            ? 'Pilih tanggal'
+                            : _formatDate(_dueDate!),
+                        onTap: _selectDueDate,
+                        onClear: _dueDate == null
+                            ? null
+                            : () => setState(() => _dueDate = null),
+                      ),
+                      const SizedBox(height: 24),
+                      const _SectionTitle(title: 'Produk'),
+                      const SizedBox(height: 12),
+                      if (_products.isEmpty)
+                        const _InfoCard(
+                          message: 'Belum ada produk yang bisa dipilih.',
+                        )
+                      else
+                        ..._products.map(_productTile),
+                      const SizedBox(height: 24),
+                      const _SectionTitle(title: 'Diskon dan Pembayaran'),
+                      const SizedBox(height: 16),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(child: _discountTypeField()),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            flex: 2,
+                            child: MoneyTextField(
+                              label: 'Nilai Diskon',
+                              controller: _discountController,
+                              enabled: !_saving,
+                              hint: '0',
+                              textInputAction: TextInputAction.done,
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (_discountError != null) ...[
+                        const SizedBox(height: 6),
+                        Text(
+                          _discountError!,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: colors.error,
+                          ),
                         ),
+                      ],
+                      const SizedBox(height: 16),
+                      MoneyTextField(
+                        label: 'Uang Muka (DP)',
+                        controller: _dpController,
+                        enabled: !_saving,
+                        hint: '0',
+                        textInputAction: TextInputAction.done,
+                      ),
+                      if (_dpError != null) ...[
+                        const SizedBox(height: 6),
+                        Text(
+                          _dpError!,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: colors.error,
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 16),
+                      AppTextField(
+                        label: 'Catatan (opsional)',
+                        controller: _noteController,
+                        enabled: !_saving,
+                        hint: 'Tambahkan catatan transaksi',
+                        maxLines: 3,
+                        textInputAction: TextInputAction.newline,
+                      ),
+                      const SizedBox(height: 20),
+                      _summaryCard(theme, colors),
+                      const SizedBox(height: 20),
+                      PrimaryButton(
+                        label: 'Simpan Transaksi',
+                        loading: _saving,
+                        onPressed: _discountError != null || _dpError != null
+                            ? null
+                            : _save,
                       ),
                     ],
                   ),
-                  if (_discountError != null) ...[
-                    const SizedBox(height: 6),
-                    Text(
-                      _discountError!,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: colors.error,
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 16),
-                  MoneyTextField(
-                    label: 'Uang Muka (DP)',
-                    controller: _dpController,
-                    enabled: !_saving,
-                    hint: '0',
-                    textInputAction: TextInputAction.done,
-                  ),
-                  if (_dpError != null) ...[
-                    const SizedBox(height: 6),
-                    Text(
-                      _dpError!,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: colors.error,
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 16),
-                  AppTextField(
-                    label: 'Catatan (opsional)',
-                    controller: _noteController,
-                    enabled: !_saving,
-                    hint: 'Tambahkan catatan transaksi',
-                    maxLines: 3,
-                    textInputAction: TextInputAction.newline,
-                  ),
-                  const SizedBox(height: 20),
-                  _summaryCard(theme, colors),
-                  const SizedBox(height: 20),
-                  PrimaryButton(
-                    label: 'Simpan Transaksi',
-                    loading: _saving,
-                    onPressed: _discountError != null || _dpError != null
-                        ? null
-                        : _save,
-                  ),
-                ],
-              ),
-            ),
+                ),
     );
   }
 
@@ -445,7 +487,10 @@ class _CreateTransactionScreenState extends State<CreateTransactionScreen> {
           isExpanded: true,
           decoration: _decoration(theme, theme.colorScheme, ''),
           items: const [
-            DropdownMenuItem(value: DiscountType.rupiah, child: Text('Rupiah')),
+            DropdownMenuItem(
+              value: DiscountType.rupiah,
+              child: Text('Rupiah'),
+            ),
             DropdownMenuItem(
               value: DiscountType.percent,
               child: Text('Persen'),
@@ -477,7 +522,10 @@ class _CreateTransactionScreenState extends State<CreateTransactionScreen> {
       hintText: hint.isEmpty ? null : hint,
       filled: true,
       fillColor: colors.surfaceContainer,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: 14,
+        vertical: 14,
+      ),
       border: border,
       enabledBorder: border,
       focusedBorder: OutlineInputBorder(
@@ -594,7 +642,9 @@ class _CreateTransactionScreenState extends State<CreateTransactionScreen> {
                   ? null
                   : () => _changeQuantity(product, 1),
               icon: const Icon(Icons.add_circle_outline),
-              color: isOutOfStock ? colors.onSurfaceVariant : colors.primary,
+              color: isOutOfStock
+                  ? colors.onSurfaceVariant
+                  : colors.primary,
             ),
           ],
         ),
@@ -686,9 +736,9 @@ class _SectionTitle extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text(
       title,
-      style: Theme.of(
-        context,
-      ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.w700,
+          ),
     );
   }
 }
@@ -715,7 +765,10 @@ class _InfoCard extends StatelessWidget {
 }
 
 class _LoadError extends StatelessWidget {
-  const _LoadError({required this.message, required this.onRetry});
+  const _LoadError({
+    required this.message,
+    required this.onRetry,
+  });
 
   final String message;
   final VoidCallback onRetry;
@@ -734,7 +787,10 @@ class _LoadError extends StatelessWidget {
             const SizedBox(height: 12),
             Text(message, textAlign: TextAlign.center),
             const SizedBox(height: 16),
-            OutlinedButton(onPressed: onRetry, child: const Text('Coba lagi')),
+            OutlinedButton(
+              onPressed: onRetry,
+              child: const Text('Coba lagi'),
+            ),
           ],
         ),
       ),
