@@ -377,15 +377,21 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
       child: ElevatedButton.icon(
         onPressed: onPressed,
         icon: Icon(icon, color: color, size: 23),
-        label: Text(
-          label,
-          style: TextStyle(
-            color: color,
-            fontSize: 17,
-            fontWeight: FontWeight.w600,
+        label: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            label,
+            maxLines: 1,
+            softWrap: false,
+            style: TextStyle(
+              color: color,
+              fontSize: 17,
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ),
         style: ElevatedButton.styleFrom(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
           elevation: filled ? 2 : 0,
           backgroundColor: filled ? AppColors.primary : AppColors.primarySoft,
           foregroundColor: color,
