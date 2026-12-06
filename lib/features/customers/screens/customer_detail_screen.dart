@@ -130,7 +130,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
                               children: [
                                 Expanded(
                                   child: _actionButton(
-                                    label: '+ Transaksi',
+                                    label: 'Transaksi',
                                     icon: Icons.add,
                                     filled: true,
                                     onPressed:

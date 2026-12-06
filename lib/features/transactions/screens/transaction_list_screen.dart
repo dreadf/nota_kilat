@@ -157,26 +157,26 @@ class _TransactionListScreenState extends State<TransactionListScreen> {
                               ),
                               const SizedBox(width: 8),
                               Flexible(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.end,
-                                  children: [
-                                    TextButton(
-                                      onPressed: () async {
-                                        final saved =
-                                            await Navigator.pushNamed(
-                                          context,
-                                          AppRoutes.createTransaction,
-                                        );
-
-                                        if (saved == true) {
-                                          await _reload();
-                                        }
-                                      },
-                                      child: const Text(
-                                        '+ Tambah Transaksi',
+                                child: Align(
+                                  alignment: Alignment.centerRight,
+                                  child: TextButton(
+                                    style: TextButton.styleFrom(
+                                      padding: const EdgeInsets.symmetric(
+                                        vertical: 8,
                                       ),
+                                      alignment: Alignment.centerRight,
                                     ),
-                                  ],
+                                    onPressed: () async {
+                                      final saved = await Navigator.pushNamed(
+                                        context,
+                                        AppRoutes.createTransaction,
+                                      );
+                                      if (saved == true && mounted) {
+                                        await _reload();
+                                      }
+                                    },
+                                    child: const Text('+ Tambah Transaksi'),
+                                  ),
                                 ),
                               ),
                             ],
@@ -187,10 +187,7 @@ class _TransactionListScreenState extends State<TransactionListScreen> {
                             child: Row(
                               children: [
                                 _filter('Semua', null),
-                                _filter(
-                                  'Belum Dibayar',
-                                  PaymentStatus.unpaid,
-                                ),
+                                _filter('Belum Dibayar', PaymentStatus.unpaid),
                                 _filter(
                                   'Dibayar Sebagian',
                                   PaymentStatus.partiallyPaid,
@@ -221,8 +218,7 @@ class _TransactionListScreenState extends State<TransactionListScreen> {
                       padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                       sliver: SliverList.separated(
                         itemCount: shown.length,
-                        separatorBuilder: (_, _) =>
-                            const SizedBox(height: 10),
+                        separatorBuilder: (_, _) => const SizedBox(height: 10),
                         itemBuilder: (_, index) => TransactionCard(
                           transaction: shown[index],
                           onTap: () => _openDetail(shown[index].id),
@@ -255,9 +251,7 @@ class _TransactionListScreenState extends State<TransactionListScreen> {
         labelStyle: Theme.of(context).textTheme.labelSmall?.copyWith(
           color: selected ? colors.onPrimary : colors.onSurfaceVariant,
         ),
-        side: BorderSide(
-          color: selected ? colors.primary : colors.outline,
-        ),
+        side: BorderSide(color: selected ? colors.primary : colors.outline),
         shape: const StadiumBorder(),
         onSelected: (_) => setState(() => _status = status),
       ),

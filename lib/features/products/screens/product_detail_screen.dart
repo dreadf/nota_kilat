@@ -59,7 +59,9 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   }
 
   void _reload() {
-    setState(() => _future = _load());
+    setState(() {
+      _future = _load();
+    });
   }
 
   void _showMessage(String text) {
@@ -233,11 +235,12 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             ),
           )
         else
-          Container(
-            decoration: BoxDecoration(
-              color: colors.surfaceContainer,
+          Material(
+            color: colors.surfaceContainer,
+            clipBehavior: Clip.antiAlias,
+            shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: colors.outline),
+              side: BorderSide(color: colors.outline),
             ),
             child: Column(
               children: [
@@ -260,11 +263,14 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                       Icons.chevron_right,
                       color: colors.onSurfaceVariant,
                     ),
-                    onTap: () => Navigator.pushNamed(
-                      context,
-                      AppRoutes.transactionDetail,
-                      arguments: trx,
-                    ),
+                    onTap: () async {
+                      await Navigator.pushNamed(
+                        context,
+                        AppRoutes.transactionDetail,
+                        arguments: trx.id,
+                      );
+                      if (mounted) _reload();
+                    },
                   ),
               ],
             ),
