@@ -49,6 +49,12 @@ class AuthService {
             'alamat_usaha': alamatUsaha.trim(),
         },
       );
+      // Jika "Confirm email" aktif, Supabase tidak melempar error untuk email
+      // yang sudah terdaftar. Ia mengembalikan user tiruan tanpa identitas.
+      final identities = res.user?.identities;
+      if (identities != null && identities.isEmpty) {
+        throw const ServiceException('Email sudah terdaftar. Silakan masuk.');
+      }
       return SignUpResult(needsEmailConfirmation: res.session == null);
     });
   }
@@ -56,6 +62,8 @@ class AuthService {
   Future<T> _run<T>(Future<T> Function() action) async {
     try {
       return await action();
+    } on ServiceException {
+      rethrow;
     } on AuthException catch (e) {
       throw ServiceException(translateAuthError(e));
     } catch (_) {
