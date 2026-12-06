@@ -11,6 +11,8 @@ import '../../products/models/product.dart';
 import '../../products/services/product_service.dart';
 import '../models/transaction_item.dart';
 import '../services/transaction_service.dart';
+import '../widgets/customer_search_field.dart';
+import '../widgets/product_multi_picker.dart';
 
 class CreateTransactionScreen extends StatefulWidget {
   const CreateTransactionScreen({
@@ -159,19 +161,24 @@ class _CreateTransactionScreenState extends State<CreateTransactionScreen> {
     return null;
   }
 
+  /// Dipanggil saat centang di pemilih produk berubah. Produk yang baru
+  /// dicentang mulai dengan jumlah 1; yang dilepas dihapus dari daftar item.
+  void _onProductsPicked(Set<String> ids) {
+    setState(() {
+      _quantities.removeWhere((id, _) => !ids.contains(id));
+      for (final id in ids) {
+        _quantities.putIfAbsent(id, () => 1);
+      }
+    });
+  }
+
   void _changeQuantity(Product product, int change) {
     if (_saving) return;
 
-    final current = _quantities[product.id] ?? 0;
-    final next = (current + change).clamp(0, product.stok);
+    final current = _quantities[product.id] ?? 1;
+    final next = (current + change).clamp(1, product.stok);
 
-    setState(() {
-      if (next == 0) {
-        _quantities.remove(product.id);
-      } else {
-        _quantities[product.id] = next;
-      }
-    });
+    setState(() => _quantities[product.id] = next);
   }
 
   Future<DateTime?> _pickDate({
@@ -351,14 +358,40 @@ class _CreateTransactionScreenState extends State<CreateTransactionScreen> {
                             : () => setState(() => _dueDate = null),
                       ),
                       const SizedBox(height: 24),
-                      const _SectionTitle(title: 'Produk'),
+                      Row(
+                        children: [
+                          const Expanded(child: _SectionTitle(title: 'Produk')),
+                          Text(
+                            '${_quantities.length} dipilih',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: colors.primary,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
                       const SizedBox(height: 12),
                       if (_products.isEmpty)
                         const _InfoCard(
                           message: 'Belum ada produk yang bisa dipilih.',
                         )
-                      else
-                        ..._products.map(_productTile),
+                      else ...[
+                        ProductMultiPicker(
+                          products: _products,
+                          selectedIds: _quantities.keys.toSet(),
+                          enabled: !_saving,
+                          onChanged: _onProductsPicked,
+                        ),
+                        const SizedBox(height: 12),
+                        if (_selectedProducts.isEmpty)
+                          const _InfoCard(
+                            message:
+                                'Belum ada produk dipilih. Cari dan centang '
+                                'produk di atas.',
+                          )
+                        else
+                          ..._selectedProducts.map(_productTile),
+                      ],
                       const SizedBox(height: 24),
                       const _SectionTitle(title: 'Diskon dan Pembayaran'),
                       const SizedBox(height: 16),
@@ -431,40 +464,11 @@ class _CreateTransactionScreenState extends State<CreateTransactionScreen> {
   }
 
   Widget _customerField(ThemeData theme, ColorScheme colors) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Pelanggan',
-          style: theme.textTheme.labelMedium?.copyWith(
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-            color: colors.onSurface,
-          ),
-        ),
-        const SizedBox(height: 6),
-        DropdownButtonFormField<String>(
-          initialValue: _customerId,
-          isExpanded: true,
-          decoration: _decoration(theme, colors, 'Pilih pelanggan'),
-          items: _customers
-              .map(
-                (customer) => DropdownMenuItem(
-                  value: customer.id,
-                  child: Text(
-                    '${customer.nama} · ${customer.noWa}',
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              )
-              .toList(),
-          onChanged: _saving
-              ? null
-              : (value) => setState(() => _customerId = value),
-          validator: (value) =>
-              value == null ? 'Pilih pelanggan terlebih dahulu' : null,
-        ),
-      ],
+    return CustomerSearchField(
+      customers: _customers,
+      selectedId: _customerId,
+      enabled: !_saving,
+      onSelected: (customer) => setState(() => _customerId = customer?.id),
     );
   }
 
@@ -585,8 +589,7 @@ class _CreateTransactionScreenState extends State<CreateTransactionScreen> {
   Widget _productTile(Product product) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final quantity = _quantities[product.id] ?? 0;
-    final isOutOfStock = product.stok <= 0;
+    final quantity = _quantities[product.id] ?? 1;
 
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
@@ -597,7 +600,7 @@ class _CreateTransactionScreenState extends State<CreateTransactionScreen> {
         side: BorderSide(color: colors.outline),
       ),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         child: Row(
           children: [
             Expanded(
@@ -610,7 +613,7 @@ class _CreateTransactionScreenState extends State<CreateTransactionScreen> {
                       fontWeight: FontWeight.w600,
                     ),
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 2),
                   Text(
                     '${_currencyFormat.format(product.harga)} · Stok ${product.stok}',
                     style: theme.textTheme.bodySmall?.copyWith(
@@ -620,31 +623,40 @@ class _CreateTransactionScreenState extends State<CreateTransactionScreen> {
                 ],
               ),
             ),
-            IconButton(
-              onPressed: quantity == 0 || _saving
-                  ? null
-                  : () => _changeQuantity(product, -1),
-              icon: const Icon(Icons.remove_circle_outline),
-              color: colors.primary,
-            ),
-            SizedBox(
-              width: 24,
-              child: Text(
-                '$quantity',
-                textAlign: TextAlign.center,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
+            Container(
+              decoration: BoxDecoration(
+                border: Border.all(color: colors.outline),
+                borderRadius: BorderRadius.circular(10),
               ),
-            ),
-            IconButton(
-              onPressed: isOutOfStock || quantity >= product.stok || _saving
-                  ? null
-                  : () => _changeQuantity(product, 1),
-              icon: const Icon(Icons.add_circle_outline),
-              color: isOutOfStock
-                  ? colors.onSurfaceVariant
-                  : colors.primary,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    onPressed: quantity <= 1 || _saving
+                        ? null
+                        : () => _changeQuantity(product, -1),
+                    icon: const Icon(Icons.remove, size: 18),
+                  ),
+                  SizedBox(
+                    width: 24,
+                    child: Text(
+                      '$quantity',
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    onPressed: quantity >= product.stok || _saving
+                        ? null
+                        : () => _changeQuantity(product, 1),
+                    icon: const Icon(Icons.add, size: 18),
+                  ),
+                ],
+              ),
             ),
           ],
         ),
