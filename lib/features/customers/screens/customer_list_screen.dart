@@ -1,18 +1,15 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/routing/app_routes.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/error_view.dart';
+import '../../../core/widgets/loading_view.dart';
 import '../models/customer.dart';
 import '../services/customer_service.dart';
 import '../widgets/customer_card.dart';
 
-const _green = Color(0xFF176B5B);
-const _muted = Color(0xFF7B8985);
-
 class CustomerListScreen extends StatefulWidget {
-  const CustomerListScreen({
-    super.key,
-    this.service = const CustomerService(),
-  });
+  const CustomerListScreen({super.key, this.service = const CustomerService()});
 
   final CustomerService service;
 
@@ -34,21 +31,28 @@ class _CustomerListScreenState extends State<CustomerListScreen> {
     setState(() => _future = widget.service.getCustomers());
   }
 
+  // Rute didaftarkan sebagai MaterialPageRoute<void>, jadi pushNamed tidak
+  // boleh diberi tipe <bool>. Hasilnya dibaca sebagai dynamic.
   Future<void> _openCreateCustomer() async {
-    final saved = await Navigator.pushNamed<bool>(
+    final saved = await Navigator.pushNamed(context, AppRoutes.createCustomer);
+
+    if (saved == true && mounted) _reload();
+  }
+
+  Future<void> _openDetail(Customer customer) async {
+    final changed = await Navigator.pushNamed(
       context,
-      AppRoutes.createCustomer,
+      AppRoutes.customerDetail,
+      arguments: customer,
     );
 
-    if (saved == true && mounted) {
-      _reload();
-    }
+    if (changed == true && mounted) _reload();
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAF9),
+      backgroundColor: AppColors.background,
       appBar: AppBar(
         automaticallyImplyLeading: false,
         title: const Text(
@@ -60,31 +64,27 @@ class _CustomerListScreenState extends State<CustomerListScreen> {
         future: _future,
         builder: (context, snapshot) {
           if (snapshot.connectionState != ConnectionState.done) {
-            return const Center(child: CircularProgressIndicator());
+            return const LoadingView(message: 'Memuat pelanggan...');
           }
           if (snapshot.hasError) {
-            return Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Text('Gagal memuat pelanggan'),
-                  const SizedBox(height: 8),
-                  OutlinedButton(
-                    onPressed: _reload,
-                    child: const Text('Coba lagi'),
-                  ),
-                ],
-              ),
+            return ErrorView(
+              title: 'Gagal memuat pelanggan',
+              message: snapshot.error.toString(),
+              onRetry: _reload,
             );
           }
+
           final all = snapshot.data ?? const <Customer>[];
           final q = _query.trim().toLowerCase();
           final shown = q.isEmpty
               ? all
               : all
-                  .where((c) =>
-                      c.nama.toLowerCase().contains(q) || c.noWa.contains(q))
-                  .toList();
+                    .where(
+                      (c) =>
+                          c.nama.toLowerCase().contains(q) ||
+                          c.noWa.contains(q),
+                    )
+                    .toList();
 
           return Column(
             children: [
@@ -96,15 +96,15 @@ class _CustomerListScreenState extends State<CustomerListScreen> {
                     hintText: 'Cari nama atau WhatsApp...',
                     prefixIcon: const Icon(Icons.search, size: 20),
                     filled: true,
-                    fillColor: Colors.white,
+                    fillColor: AppColors.surface,
                     contentPadding: const EdgeInsets.symmetric(vertical: 10),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
-                      borderSide: const BorderSide(color: Color(0xFFE8EEEC)),
+                      borderSide: const BorderSide(color: AppColors.border),
                     ),
                     enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
-                      borderSide: const BorderSide(color: Color(0xFFE8EEEC)),
+                      borderSide: const BorderSide(color: AppColors.border),
                     ),
                   ),
                 ),
@@ -116,14 +116,17 @@ class _CustomerListScreenState extends State<CustomerListScreen> {
                   children: [
                     Text(
                       '${shown.length} pelanggan',
-                      style: const TextStyle(color: _muted, fontSize: 12),
+                      style: const TextStyle(
+                        color: AppColors.muted,
+                        fontSize: 12,
+                      ),
                     ),
                     TextButton(
                       onPressed: _openCreateCustomer,
                       child: const Text(
                         '+ Tambah Pelanggan',
                         style: TextStyle(
-                          color: _green,
+                          color: AppColors.primary,
                           fontWeight: FontWeight.w600,
                           fontSize: 12,
                         ),
@@ -139,7 +142,7 @@ class _CustomerListScreenState extends State<CustomerListScreen> {
                           all.isEmpty
                               ? 'Belum ada pelanggan'
                               : 'Pelanggan tidak ditemukan',
-                          style: const TextStyle(color: _muted),
+                          style: const TextStyle(color: AppColors.muted),
                         ),
                       )
                     : ListView.separated(
@@ -148,17 +151,7 @@ class _CustomerListScreenState extends State<CustomerListScreen> {
                         separatorBuilder: (_, _) => const SizedBox(height: 10),
                         itemBuilder: (context, i) => CustomerCard(
                           customer: shown[i],
-                          onTap: () async {
-                            final changed = await Navigator.pushNamed<bool>(
-                              context,
-                              AppRoutes.customerDetail,
-                              arguments: shown[i],
-                            );
-
-                            if (changed == true && mounted) {
-                              _reload();
-                            }
-                          },
+                          onTap: () => _openDetail(shown[i]),
                         ),
                       ),
               ),

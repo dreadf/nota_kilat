@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/validators.dart';
 import '../../../core/widgets/app_text_field.dart';
 import '../models/customer.dart';
@@ -90,8 +91,9 @@ class _CustomerFormScreenState extends State<CustomerFormScreen> {
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Gagal menyimpan pelanggan: $error'),
-          backgroundColor: Colors.red.shade700,
+          // ServiceException sudah berisi pesan siap tampil.
+          content: Text(error.toString()),
+          backgroundColor: AppColors.danger,
         ),
       );
     } finally {

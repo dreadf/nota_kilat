@@ -1,19 +1,21 @@
 import '../../../core/services/service_exception.dart';
-
 import '../../../core/services/supabase_client.dart';
 import '../models/customer.dart';
 
+/// Semua akses data pelanggan. Melempar [ServiceException] kalau gagal;
+/// pesannya siap ditampilkan ke pengguna.
 class CustomerService {
   const CustomerService();
 
+  /// Mengambil seluruh data pelanggan, urut nama.
   Future<List<Customer>> getCustomers() {
     return runSupabase(() async {
       final rows = await supabase.from('customers').select().order('nama');
-
-      return rows.map((row) => Customer.fromMap(row)).toList();
+      return rows.map(Customer.fromMap).toList();
     });
   }
 
+  /// Menambahkan pelanggan baru.
   Future<Customer> createCustomer({
     required String nama,
     required String noWa,
@@ -29,11 +31,11 @@ class CustomerService {
           })
           .select()
           .single();
-
       return Customer.fromMap(row);
     });
   }
 
+  /// Memperbarui data pelanggan.
   Future<Customer> updateCustomer({
     required String id,
     required String nama,
@@ -51,7 +53,6 @@ class CustomerService {
           .eq('id', id)
           .select()
           .single();
-
       return Customer.fromMap(row);
     });
   }
