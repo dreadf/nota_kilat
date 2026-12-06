@@ -40,6 +40,8 @@ class _CreateTransactionScreenState extends State<CreateTransactionScreen> {
   final Map<String, int> _quantities = {};
 
   String? _customerId;
+  String? _initialCustomerId;
+  bool _readInitialCustomer = false;
   DateTime _date = DateUtils.dateOnly(DateTime.now());
   DateTime? _dueDate;
   DiscountType _discountType = DiscountType.rupiah;
@@ -63,6 +65,15 @@ class _CreateTransactionScreenState extends State<CreateTransactionScreen> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_readInitialCustomer) return;
+    _readInitialCustomer = true;
+    final argument = ModalRoute.of(context)?.settings.arguments;
+    if (argument is Customer) _initialCustomerId = argument.id;
+  }
+
+  @override
   void dispose() {
     _discountController.removeListener(_refreshAmounts);
     _dpController.removeListener(_refreshAmounts);
@@ -83,6 +94,9 @@ class _CreateTransactionScreenState extends State<CreateTransactionScreen> {
 
       setState(() {
         _customers = results[0] as List<Customer>;
+        if (_customers.any((customer) => customer.id == _initialCustomerId)) {
+          _customerId = _initialCustomerId;
+        }
         _products = results[1] as List<Product>;
         _loadingData = false;
         _loadError = null;

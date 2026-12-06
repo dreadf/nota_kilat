@@ -59,6 +59,20 @@ Future<void> _open(WidgetTester tester, TransactionService service) async {
       theme: MaterialTheme(ThemeData(useMaterial3: true).textTheme).light(),
       home: TransactionListScreen(service: service),
       routes: {
+        AppRoutes.createTransaction: (context) => Scaffold(
+          body: Column(
+            children: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('Batal membuat'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('Selesai membuat'),
+              ),
+            ],
+          ),
+        ),
         AppRoutes.transactionDetail: (context) => Scaffold(
           appBar: AppBar(),
           body: Text('Detail ${ModalRoute.of(context)?.settings.arguments}'),
@@ -70,6 +84,45 @@ Future<void> _open(WidgetTester tester, TransactionService service) async {
 }
 
 void main() {
+  testWidgets(
+    'add entry aligns right and reloads only after successful creation',
+    (tester) async {
+      var rows = [_transaction('0001', 'Nadia Putri')];
+      final service = _TransactionService(() async => rows);
+      await _open(tester, service);
+      final add = find.widgetWithText(TextButton, '+ Tambah Transaksi');
+      final search = find.byType(TextField);
+      expect(
+        tester.getRect(add).right,
+        closeTo(tester.getRect(search).right, 1),
+      );
+      await tester.enterText(search, 'Nadia');
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Belum Dibayar'));
+      await tester.pump();
+      await tester.tap(add);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Batal membuat'));
+      await tester.pumpAndSettle();
+      expect(service.calls, 1);
+      await tester.tap(add);
+      await tester.pumpAndSettle();
+      rows = [...rows, _transaction('0002', 'Nadia Putri')];
+      await tester.tap(find.text('Selesai membuat'));
+      await tester.pumpAndSettle();
+      expect(service.calls, 2);
+      expect(find.text('2 transaksi'), findsOneWidget);
+      expect(find.text('Nadia'), findsOneWidget);
+      expect(
+        tester
+            .widget<ChoiceChip>(
+              find.widgetWithText(ChoiceChip, 'Belum Dibayar'),
+            )
+            .selected,
+        isTrue,
+      );
+    },
+  );
+
   testWidgets('refreshes after detail while keeping search and status filter', (
     tester,
   ) async {
@@ -181,8 +234,8 @@ void main() {
       final add = tester.widget<TextButton>(
         find.widgetWithText(TextButton, '+ Tambah Transaksi'),
       );
-      expect(add.onPressed, isNull);
-      expect(find.text('Fitur belum tersedia'), findsOneWidget);
+      expect(add.onPressed, isNotNull);
+      expect(find.text('Fitur belum tersedia'), findsNothing);
       await tester.tap(find.text('Nadia Putri'));
       await tester.pumpAndSettle();
       expect(find.text('Detail 0001'), findsOneWidget);
