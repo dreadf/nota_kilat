@@ -25,7 +25,7 @@ class AddStockDialog extends StatefulWidget {
 
 class _AddStockDialogState extends State<AddStockDialog> {
   final _formKey = GlobalKey<FormState>();
-  final _controller = TextEditingController(text: '1');
+  final _controller = TextEditingController();
 
   @override
   void dispose() {
@@ -66,6 +66,7 @@ class _AddStockDialogState extends State<AddStockDialog> {
       ),
       content: Form(
         key: _formKey,
+        autovalidateMode: AutovalidateMode.onUserInteraction,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -80,6 +81,7 @@ class _AddStockDialogState extends State<AddStockDialog> {
             AppTextField(
               label: 'Jumlah stok masuk',
               controller: _controller,
+              hint: 'Contoh: 10',
               keyboardType: TextInputType.number,
               textInputAction: TextInputAction.done,
               inputFormatters: [
