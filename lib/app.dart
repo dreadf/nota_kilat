@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'core/routing/app_routes.dart';
 import 'core/theme/theme.dart';
@@ -34,6 +35,11 @@ class NotaKilatApp extends StatelessWidget {
       title: 'NotaKilat',
       debugShowCheckedModeBanner: false,
       theme: theme.light(),
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      supportedLocales: const [
+        Locale('id', 'ID'),
+      ],
+      locale: const Locale('id', 'ID'),
       // Use '/' as Navigator's root to avoid extra synthetic routes when a
       // named preview/start page (for example '/dashboard') is requested.
       initialRoute: Navigator.defaultRouteName,
