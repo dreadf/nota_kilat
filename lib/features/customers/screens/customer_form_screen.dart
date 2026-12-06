@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/validators.dart';
 import '../../../core/widgets/app_text_field.dart';
 import '../models/customer.dart';
 import '../services/customer_service.dart';
+import '../utils/customer_input.dart';
 
 class CustomerFormScreen extends StatefulWidget {
   const CustomerFormScreen({
@@ -28,6 +28,7 @@ class _CustomerFormScreenState extends State<CustomerFormScreen> {
   final _alamatController = TextEditingController();
 
   bool _isSaving = false;
+  String? _duplicateName;
 
   bool get _isEditing => widget.customer != null;
 
@@ -51,24 +52,57 @@ class _CustomerFormScreenState extends State<CustomerFormScreen> {
     super.dispose();
   }
 
+  String? _validateName(String? value) {
+    final required = AppValidators.validateRequired(
+      value,
+      fieldName: 'Nama pelanggan',
+    );
+    if (required != null) return required;
+    if (CustomerInput.nameKey(value!) == _duplicateName) {
+      return 'Nama pelanggan sudah digunakan';
+    }
+    return null;
+  }
+
   Future<void> _saveCustomer() async {
+    if (_isSaving) return;
+    FocusScope.of(context).unfocus();
+    _duplicateName = null;
     if (!_formKey.currentState!.validate()) return;
 
+    final name = CustomerInput.normalizeName(_namaController.text);
+    final phone = CustomerInput.normalizeWhatsApp(_noWaController.text);
+    final address = _alamatController.text;
     setState(() => _isSaving = true);
+    var saved = false;
 
     try {
+      // Selalu periksa data terbaru melalui service (RLS membatasi per akun).
+      final customers = await widget.service.getCustomers();
+      if (!mounted) return;
+      final nameKey = CustomerInput.nameKey(name);
+      if (customers.any(
+        (customer) =>
+            customer.id != widget.customer?.id &&
+            CustomerInput.nameKey(customer.nama) == nameKey,
+      )) {
+        setState(() => _duplicateName = nameKey);
+        _formKey.currentState!.validate();
+        return;
+      }
+
       if (_isEditing) {
         await widget.service.updateCustomer(
           id: widget.customer!.id,
-          nama: _namaController.text,
-          noWa: _noWaController.text,
-          alamat: _alamatController.text,
+          nama: name,
+          noWa: phone,
+          alamat: address,
         );
       } else {
         await widget.service.createCustomer(
-          nama: _namaController.text,
-          noWa: _noWaController.text,
-          alamat: _alamatController.text,
+          nama: name,
+          noWa: phone,
+          alamat: address,
         );
       }
 
@@ -85,6 +119,7 @@ class _CustomerFormScreenState extends State<CustomerFormScreen> {
         ),
       );
 
+      saved = true;
       Navigator.pop(context, true);
     } catch (error) {
       if (!mounted) return;
@@ -97,7 +132,7 @@ class _CustomerFormScreenState extends State<CustomerFormScreen> {
         ),
       );
     } finally {
-      if (mounted) {
+      if (mounted && !saved) {
         setState(() => _isSaving = false);
       }
     }
@@ -113,6 +148,7 @@ class _CustomerFormScreenState extends State<CustomerFormScreen> {
       ),
       child: Form(
         key: _formKey,
+        autovalidateMode: AutovalidateMode.onUserInteraction,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -121,10 +157,8 @@ class _CustomerFormScreenState extends State<CustomerFormScreen> {
               controller: _namaController,
               hint: 'Nama lengkap',
               textInputAction: TextInputAction.next,
-              validator: (value) => AppValidators.validateRequired(
-                value,
-                fieldName: 'Nama pelanggan',
-              ),
+              enabled: !_isSaving,
+              validator: _validateName,
             ),
             const SizedBox(height: 32),
             AppTextField(
@@ -132,14 +166,15 @@ class _CustomerFormScreenState extends State<CustomerFormScreen> {
               controller: _noWaController,
               hint: '08xxxxxxxxxx',
               keyboardType: TextInputType.phone,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              enabled: !_isSaving,
               textInputAction: TextInputAction.next,
-              validator: AppValidators.validatePhone,
+              validator: CustomerInput.validateWhatsApp,
             ),
             const SizedBox(height: 32),
             AppTextField(
               label: 'Alamat (opsional)',
               controller: _alamatController,
+              enabled: !_isSaving,
               hint: 'Alamat pelanggan',
               keyboardType: TextInputType.multiline,
               maxLines: 4,
@@ -273,7 +308,14 @@ class _CustomerFormScreenState extends State<CustomerFormScreen> {
               padding: const EdgeInsets.fromLTRB(24, 32, 24, 32),
               child: Column(
                 children: [
-                  _buildFormCard(),
+                  Theme(
+                    data: Theme.of(context).copyWith(
+                      inputDecorationTheme: Theme.of(
+                        context,
+                      ).inputDecorationTheme.copyWith(errorMaxLines: 3),
+                    ),
+                    child: _buildFormCard(),
+                  ),
                   const SizedBox(height: 32),
                   _buildActions(),
                 ],
