@@ -35,6 +35,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
   late final TextEditingController _hargaController;
   late final TextEditingController _stokController;
   bool _saving = false;
+  String? _duplicateName;
 
   bool get _isEdit => widget.product != null;
 
@@ -68,18 +69,57 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
     return buffer.toString();
   }
 
+  static String _normalizeName(String value) =>
+      value.trim().replaceAll(RegExp(r'\s+'), ' ');
+
+  static String _nameKey(String value) => _normalizeName(value).toLowerCase();
+
+  String? _validateName(String? value) {
+    final required = AppValidators.validateRequired(
+      value,
+      fieldName: 'Nama produk',
+    );
+    if (required != null) return required;
+    if (_nameKey(value!) == _duplicateName) {
+      return 'Nama produk sudah digunakan';
+    }
+    return null;
+  }
+
   Future<void> _save() async {
+    if (_saving) return;
+    FocusScope.of(context).unfocus();
+    _duplicateName = null;
     if (!_formKey.currentState!.validate()) return;
 
-    final nama = _namaController.text.trim();
+    final nama = _normalizeName(_namaController.text);
     final harga = MoneyTextField.parse(_hargaController.text);
     final stok = int.parse(_stokController.text.trim());
 
     setState(() => _saving = true);
+    var saved = false;
     try {
+      // Periksa data terbaru lewat service; RLS membatasi produk per akun.
+      final products = await widget.service.getProducts();
+      if (!mounted) return;
+      final nameKey = _nameKey(nama);
+      if (products.any(
+        (product) =>
+            product.id != widget.product?.id &&
+            _nameKey(product.nama) == nameKey,
+      )) {
+        setState(() => _duplicateName = nameKey);
+        _formKey.currentState!.validate();
+        return;
+      }
+
       final product = widget.product;
       if (product == null) {
-        await widget.service.createProduct(nama: nama, harga: harga, stok: stok);
+        await widget.service.createProduct(
+          nama: nama,
+          harga: harga,
+          stok: stok,
+        );
       } else {
         await widget.service.updateProduct(
           id: product.id,
@@ -89,13 +129,20 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
         );
       }
       if (!mounted) return;
+      saved = true;
       Navigator.pop(context, true);
-    } on ServiceException catch (e) {
+    } catch (error) {
       if (!mounted) return;
-      setState(() => _saving = false);
+      final message = error is ServiceException
+          ? error.message
+          : 'Gagal menyimpan produk. Silakan coba lagi.';
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(e.message)));
+        ..showSnackBar(SnackBar(content: Text(message)));
+    } finally {
+      if (mounted && !saved) {
+        setState(() => _saving = false);
+      }
     }
   }
 
@@ -109,6 +156,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
         padding: const EdgeInsets.all(16),
         child: Form(
           key: _formKey,
+          autovalidateMode: AutovalidateMode.onUserInteraction,
           child: Column(
             children: [
               Container(
@@ -120,14 +168,18 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                 ),
                 child: Column(
                   children: [
-                    AppTextField(
-                      label: 'Nama produk *',
-                      controller: _namaController,
-                      hint: 'Contoh: Kemeja Linen',
-                      enabled: !_saving,
-                      validator: (v) => AppValidators.validateRequired(
-                        v,
-                        fieldName: 'Nama produk',
+                    Theme(
+                      data: Theme.of(context).copyWith(
+                        inputDecorationTheme: Theme.of(
+                          context,
+                        ).inputDecorationTheme.copyWith(errorMaxLines: 3),
+                      ),
+                      child: AppTextField(
+                        label: 'Nama produk *',
+                        controller: _namaController,
+                        hint: 'Contoh: Kemeja Linen',
+                        enabled: !_saving,
+                        validator: _validateName,
                       ),
                     ),
                     const SizedBox(height: 14),
@@ -137,9 +189,8 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                       enabled: !_saving,
                       // Kolom ini menampilkan titik ribuan, buang dulu
                       // sebelum dicek validator.
-                      validator: (v) => AppValidators.validatePrice(
-                        v?.replaceAll('.', ''),
-                      ),
+                      validator: (v) =>
+                          AppValidators.validatePrice(v?.replaceAll('.', '')),
                     ),
                     const SizedBox(height: 14),
                     AppTextField(
@@ -166,7 +217,9 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                     child: SizedBox(
                       height: 48,
                       child: OutlinedButton(
-                        onPressed: _saving ? null : () => Navigator.pop(context),
+                        onPressed: _saving
+                            ? null
+                            : () => Navigator.pop(context),
                         style: OutlinedButton.styleFrom(
                           side: BorderSide(color: colors.outline),
                           shape: RoundedRectangleBorder(
