@@ -43,9 +43,11 @@ class _TransactionListScreenState extends State<TransactionListScreen> {
 
   Future<void> _reload() async {
     final future = widget.service.getTransactions();
+
     setState(() {
       _future = future;
     });
+
     try {
       await future;
     } catch (_) {
@@ -59,7 +61,10 @@ class _TransactionListScreenState extends State<TransactionListScreen> {
       AppRoutes.transactionDetail,
       arguments: id,
     );
-    if (mounted) await _reload();
+
+    if (mounted) {
+      await _reload();
+    }
   }
 
   @override
@@ -90,8 +95,10 @@ class _TransactionListScreenState extends State<TransactionListScreen> {
                 child: LoadingView(message: 'Memuat transaksi...'),
               );
             }
+
             if (snapshot.hasError) {
               final error = snapshot.error;
+
               return SingleChildScrollView(
                 child: ErrorView(
                   title: 'Gagal memuat transaksi',
@@ -105,12 +112,14 @@ class _TransactionListScreenState extends State<TransactionListScreen> {
 
             final all = snapshot.data ?? const <Transaction>[];
             final query = _query.trim().toLowerCase();
+
             final shown = all.where((transaction) {
               final matchesQuery =
                   transaction.nomor.toLowerCase().contains(query) ||
                   (transaction.customerNama ?? '').toLowerCase().contains(
                     query,
                   );
+
               return matchesQuery &&
                   (_status == null || transaction.status == _status);
             }).toList();
@@ -131,8 +140,9 @@ class _TransactionListScreenState extends State<TransactionListScreen> {
                           SearchField(
                             controller: _searchController,
                             hint: 'Cari nomor atau pelanggan...',
-                            onChanged: (value) =>
-                                setState(() => _query = value),
+                            onChanged: (value) {
+                              setState(() => _query = value);
+                            },
                           ),
                           const SizedBox(height: 8),
                           Row(
@@ -150,17 +160,21 @@ class _TransactionListScreenState extends State<TransactionListScreen> {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.end,
                                   children: [
-                                    const TextButton(
-                                      onPressed: null,
-                                      child: Text('+ Tambah Transaksi'),
-                                    ),
-                                    Text(
-                                      'Fitur belum tersedia',
-                                      textAlign: TextAlign.end,
-                                      style: theme.textTheme.labelSmall
-                                          ?.copyWith(
-                                            color: colors.onSurfaceVariant,
-                                          ),
+                                    TextButton(
+                                      onPressed: () async {
+                                        final saved =
+                                            await Navigator.pushNamed<bool>(
+                                          context,
+                                          AppRoutes.createTransaction,
+                                        );
+
+                                        if (saved == true) {
+                                          await _reload();
+                                        }
+                                      },
+                                      child: const Text(
+                                        '+ Tambah Transaksi',
+                                      ),
                                     ),
                                   ],
                                 ),
@@ -173,7 +187,10 @@ class _TransactionListScreenState extends State<TransactionListScreen> {
                             child: Row(
                               children: [
                                 _filter('Semua', null),
-                                _filter('Belum Dibayar', PaymentStatus.unpaid),
+                                _filter(
+                                  'Belum Dibayar',
+                                  PaymentStatus.unpaid,
+                                ),
                                 _filter(
                                   'Dibayar Sebagian',
                                   PaymentStatus.partiallyPaid,
@@ -204,7 +221,8 @@ class _TransactionListScreenState extends State<TransactionListScreen> {
                       padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                       sliver: SliverList.separated(
                         itemCount: shown.length,
-                        separatorBuilder: (_, _) => const SizedBox(height: 10),
+                        separatorBuilder: (_, _) =>
+                            const SizedBox(height: 10),
                         itemBuilder: (_, index) => TransactionCard(
                           transaction: shown[index],
                           onTap: () => _openDetail(shown[index].id),
@@ -237,7 +255,9 @@ class _TransactionListScreenState extends State<TransactionListScreen> {
         labelStyle: Theme.of(context).textTheme.labelSmall?.copyWith(
           color: selected ? colors.onPrimary : colors.onSurfaceVariant,
         ),
-        side: BorderSide(color: selected ? colors.primary : colors.outline),
+        side: BorderSide(
+          color: selected ? colors.primary : colors.outline,
+        ),
         shape: const StadiumBorder(),
         onSelected: (_) => setState(() => _status = status),
       ),
