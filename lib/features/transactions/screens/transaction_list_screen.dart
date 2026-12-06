@@ -163,7 +163,7 @@ class _TransactionListScreenState extends State<TransactionListScreen> {
                                     TextButton(
                                       onPressed: () async {
                                         final saved =
-                                            await Navigator.pushNamed<bool>(
+                                            await Navigator.pushNamed(
                                           context,
                                           AppRoutes.createTransaction,
                                         );

@@ -1,10 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/theme/app_colors.dart';
 import '../models/customer.dart';
-
-const _green = Color(0xFF176B5B);
-const _ink = Color(0xFF20342F);
-const _muted = Color(0xFF7B8985);
 
 class CustomerCard extends StatelessWidget {
   const CustomerCard({super.key, required this.customer, this.onTap});
@@ -15,7 +12,7 @@ class CustomerCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: Colors.white,
+      color: AppColors.surface,
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
         borderRadius: BorderRadius.circular(14),
@@ -24,17 +21,17 @@ class CustomerCard extends StatelessWidget {
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: const Color(0xFFE8EEEC)),
+            border: Border.all(color: AppColors.border),
           ),
           child: Row(
             children: [
               CircleAvatar(
                 radius: 22,
-                backgroundColor: const Color(0xFFE7F3EF),
+                backgroundColor: AppColors.primarySoft,
                 child: Text(
                   customer.inisial,
                   style: const TextStyle(
-                    color: _green,
+                    color: AppColors.primary,
                     fontWeight: FontWeight.w700,
                     fontSize: 13,
                   ),
@@ -50,7 +47,7 @@ class CustomerCard extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        color: _ink,
+                        color: AppColors.ink,
                         fontWeight: FontWeight.w600,
                         fontSize: 14,
                       ),
@@ -58,19 +55,25 @@ class CustomerCard extends StatelessWidget {
                     const SizedBox(height: 2),
                     Row(
                       children: [
-                        const Icon(Icons.phone_outlined,
-                            size: 12, color: _muted),
+                        const Icon(
+                          Icons.phone_outlined,
+                          size: 12,
+                          color: AppColors.muted,
+                        ),
                         const SizedBox(width: 4),
                         Text(
                           customer.noWa,
-                          style: const TextStyle(color: _muted, fontSize: 12),
+                          style: const TextStyle(
+                            color: AppColors.muted,
+                            fontSize: 12,
+                          ),
                         ),
                       ],
                     ),
                   ],
                 ),
               ),
-              const Icon(Icons.chevron_right, color: _muted),
+              const Icon(Icons.chevron_right, color: AppColors.muted),
             ],
           ),
         ),

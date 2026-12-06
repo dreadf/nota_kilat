@@ -63,7 +63,7 @@ Future<void> main() async {
           return CustomerDetailScreen(
             customer: customer,
             onEdit: () async {
-              final saved = await Navigator.pushNamed<bool>(
+              final saved = await Navigator.pushNamed(
                 context,
                 AppRoutes.editCustomer,
                 arguments: customer,

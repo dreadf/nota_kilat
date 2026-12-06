@@ -1,11 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
+
+import '../../../core/routing/app_routes.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/utils/formatters.dart';
+import '../../../core/widgets/error_view.dart';
+import '../../../core/widgets/loading_view.dart';
+import '../../../core/widgets/status_badge.dart';
+import '../../transactions/models/transaction.dart';
+import '../../transactions/services/transaction_service.dart';
 import '../models/customer.dart';
 
-class CustomerDetailScreen extends StatelessWidget {
+class CustomerDetailScreen extends StatefulWidget {
   const CustomerDetailScreen({
     super.key,
     required this.customer,
+    this.transactionService = const TransactionService(),
     this.onBack,
     this.onAddTransaction,
     this.onWhatsApp,
@@ -13,18 +23,41 @@ class CustomerDetailScreen extends StatelessWidget {
   });
 
   final Customer customer;
+  final TransactionService transactionService;
   final VoidCallback? onBack;
   final VoidCallback? onAddTransaction;
   final VoidCallback? onWhatsApp;
   final VoidCallback? onEdit;
 
-  static const Color green = Color(0xFF176B5B);
-  static const Color dark = Color(0xFF20352F);
-  static const Color muted = Color(0xFF91A19B);
-  static const Color background = Color(0xFFF7FAF8);
-  static const Color red = Color(0xFFC94D45);
+  @override
+  State<CustomerDetailScreen> createState() => _CustomerDetailScreenState();
+}
 
-  Future<void> _openWhatsApp(BuildContext context) async {
+class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
+  late Future<List<Transaction>> _future;
+
+  Customer get customer => widget.customer;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = widget.transactionService.getByCustomer(customer.id);
+  }
+
+  void _reload() {
+    setState(() {
+      _future = widget.transactionService.getByCustomer(customer.id);
+    });
+  }
+
+  void _showMessage(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _openWhatsApp() async {
     final phone = customer.noWa.replaceAll(RegExp(r'[^0-9]'), '');
     final normalizedPhone = phone.startsWith('0')
         ? '62${phone.substring(1)}'
@@ -38,27 +71,34 @@ class CustomerDetailScreen extends StatelessWidget {
 
     try {
       final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
-
-      if (!opened && context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Tidak dapat membuka WhatsApp')),
-        );
-      }
+      if (!opened) _showMessage('Tidak dapat membuka WhatsApp');
     } catch (_) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Terjadi kesalahan saat membuka WhatsApp'),
-          ),
-        );
-      }
+      _showMessage('Terjadi kesalahan saat membuka WhatsApp');
     }
+  }
+
+  Future<void> _addTransaction() async {
+    await Navigator.pushNamed(
+      context,
+      AppRoutes.createTransaction,
+      arguments: customer,
+    );
+    if (mounted) _reload();
+  }
+
+  Future<void> _openTransaction(Transaction transaction) async {
+    await Navigator.pushNamed(
+      context,
+      AppRoutes.transactionDetail,
+      arguments: transaction.id,
+    );
+    if (mounted) _reload();
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: background,
+      backgroundColor: AppColors.background,
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -67,91 +107,111 @@ class CustomerDetailScreen extends StatelessWidget {
               children: [
                 _header(context),
                 Expanded(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(24, 32, 24, 28),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        _profileCard(),
-                        const SizedBox(height: 32),
-                        Row(
+                  child: FutureBuilder<List<Transaction>>(
+                    future: _future,
+                    builder: (context, snapshot) {
+                      final loading =
+                          snapshot.connectionState != ConnectionState.done;
+                      final error = snapshot.error;
+                      final transactions = snapshot.data ?? const [];
+
+                      return SingleChildScrollView(
+                        padding: const EdgeInsets.fromLTRB(24, 32, 24, 28),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Expanded(
-                              child: _actionButton(
-                                label: 'Transaksi',
-                                icon: Icons.add,
-                                filled: true,
-                                onPressed: onAddTransaction,
+                            _profileCard(
+                              transactions: loading || error != null
+                                  ? null
+                                  : transactions,
+                            ),
+                            const SizedBox(height: 32),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: _actionButton(
+                                    label: '+ Transaksi',
+                                    icon: Icons.add,
+                                    filled: true,
+                                    onPressed:
+                                        widget.onAddTransaction ??
+                                        _addTransaction,
+                                  ),
+                                ),
+                                const SizedBox(width: 16),
+                                Expanded(
+                                  child: _actionButton(
+                                    label: 'WhatsApp',
+                                    icon: Icons.phone_outlined,
+                                    filled: false,
+                                    onPressed:
+                                        widget.onWhatsApp ?? _openWhatsApp,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 36),
+                            const Text(
+                              'Riwayat transaksi',
+                              style: TextStyle(
+                                fontSize: 20,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.ink,
                               ),
                             ),
-                            const SizedBox(width: 16),
-                            Expanded(
-                              child: _actionButton(
-                                label: 'WhatsApp',
-                                icon: Icons.phone_outlined,
-                                filled: false,
-                                onPressed:
-                                    onWhatsApp ?? () => _openWhatsApp(context),
+                            const SizedBox(height: 20),
+                            _history(loading, error, transactions),
+                            const SizedBox(height: 32),
+                            SizedBox(
+                              width: double.infinity,
+                              height: 68,
+                              child: OutlinedButton(
+                                onPressed: widget.onEdit,
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: AppColors.ink,
+                                  side: const BorderSide(
+                                    color: Color(0xFFDCE6E1),
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(18),
+                                  ),
+                                  backgroundColor: AppColors.surface,
+                                ),
+                                child: const Text(
+                                  'Edit Pelanggan',
+                                  style: TextStyle(
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
                               ),
                             ),
+                            if (transactions.isNotEmpty) ...[
+                              const SizedBox(height: 28),
+                              Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                  vertical: 20,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppColors.warningBg,
+                                  borderRadius: BorderRadius.circular(18),
+                                ),
+                                child: const Text(
+                                  'Pelanggan tidak dapat dihapus karena memiliki transaksi.',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    color: AppColors.warningText,
+                                    fontSize: 15,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ],
                         ),
-                        const SizedBox(height: 36),
-                        const Text(
-                          'Riwayat transaksi',
-                          style: TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.w700,
-                            color: dark,
-                          ),
-                        ),
-                        const SizedBox(height: 20),
-                        _transactionCard(),
-                        const SizedBox(height: 32),
-                        SizedBox(
-                          width: double.infinity,
-                          height: 68,
-                          child: OutlinedButton(
-                            onPressed: onEdit,
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: dark,
-                              side: const BorderSide(color: Color(0xFFDCE6E1)),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(18),
-                              ),
-                              backgroundColor: Colors.white,
-                            ),
-                            child: const Text(
-                              'Edit Pelanggan',
-                              style: TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 28),
-                        Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 20,
-                          ),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFFFF6E5),
-                            borderRadius: BorderRadius.circular(18),
-                          ),
-                          child: const Text(
-                            'Pelanggan tidak dapat dihapus karena memiliki transaksi.',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: Color(0xFF9B6A19),
-                              fontSize: 15,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
+                      );
+                    },
                   ),
                 ),
               ],
@@ -172,13 +232,13 @@ class CustomerDetailScreen extends StatelessWidget {
       child: Row(
         children: [
           Material(
-            color: Colors.white,
+            color: AppColors.surface,
             elevation: 1,
             borderRadius: BorderRadius.circular(18),
             child: IconButton(
-              onPressed: onBack ?? () => Navigator.maybePop(context),
+              onPressed: widget.onBack ?? () => Navigator.maybePop(context),
               icon: const Icon(Icons.arrow_back_ios_new, size: 21),
-              color: dark,
+              color: AppColors.ink,
               constraints: const BoxConstraints.tightFor(width: 56, height: 56),
             ),
           ),
@@ -186,7 +246,7 @@ class CustomerDetailScreen extends StatelessWidget {
           const Text(
             'Detail Pelanggan',
             style: TextStyle(
-              color: dark,
+              color: AppColors.ink,
               fontSize: 25,
               fontWeight: FontWeight.w700,
             ),
@@ -196,12 +256,15 @@ class CustomerDetailScreen extends StatelessWidget {
     );
   }
 
-  Widget _profileCard() {
+  /// [transactions] null berarti data belum tersedia (memuat atau gagal).
+  Widget _profileCard({required List<Transaction>? transactions}) {
+    final outstanding = transactions?.fold<int>(0, (sum, t) => sum + t.sisa);
+
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(24, 26, 24, 24),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(24),
         border: Border.all(color: const Color(0xFFE6EEEA)),
         boxShadow: [
@@ -220,7 +283,7 @@ class CustomerDetailScreen extends StatelessWidget {
             child: Text(
               customer.inisial,
               style: const TextStyle(
-                color: green,
+                color: AppColors.primary,
                 fontSize: 27,
                 fontWeight: FontWeight.w700,
               ),
@@ -231,7 +294,7 @@ class CustomerDetailScreen extends StatelessWidget {
             customer.nama,
             textAlign: TextAlign.center,
             style: const TextStyle(
-              color: dark,
+              color: AppColors.ink,
               fontSize: 25,
               fontWeight: FontWeight.w700,
             ),
@@ -239,14 +302,14 @@ class CustomerDetailScreen extends StatelessWidget {
           const SizedBox(height: 8),
           Text(
             customer.noWa,
-            style: const TextStyle(color: muted, fontSize: 18),
+            style: const TextStyle(color: AppColors.muted, fontSize: 18),
           ),
           if (customer.alamat != null && customer.alamat!.isNotEmpty) ...[
             const SizedBox(height: 8),
             Text(
               customer.alamat!,
               textAlign: TextAlign.center,
-              style: const TextStyle(color: muted, fontSize: 16),
+              style: const TextStyle(color: AppColors.muted, fontSize: 16),
             ),
           ],
           const SizedBox(height: 30),
@@ -257,13 +320,19 @@ class CustomerDetailScreen extends StatelessWidget {
               Expanded(
                 child: _stat(
                   label: 'Belum lunas',
-                  value: 'Rp318.000',
-                  valueColor: red,
+                  value: outstanding == null ? '-' : formatRupiah(outstanding),
+                  valueColor: (outstanding ?? 0) > 0
+                      ? AppColors.danger
+                      : AppColors.ink,
                 ),
               ),
               Container(width: 1, height: 62, color: const Color(0xFFE5ECE8)),
               Expanded(
-                child: _stat(label: 'Transaksi', value: '1', valueColor: dark),
+                child: _stat(
+                  label: 'Transaksi',
+                  value: transactions == null ? '-' : '${transactions.length}',
+                  valueColor: AppColors.ink,
+                ),
               ),
             ],
           ),
@@ -279,7 +348,10 @@ class CustomerDetailScreen extends StatelessWidget {
   }) {
     return Column(
       children: [
-        Text(label, style: const TextStyle(color: muted, fontSize: 16)),
+        Text(
+          label,
+          style: const TextStyle(color: AppColors.muted, fontSize: 16),
+        ),
         const SizedBox(height: 10),
         Text(
           value,
@@ -299,7 +371,7 @@ class CustomerDetailScreen extends StatelessWidget {
     required bool filled,
     VoidCallback? onPressed,
   }) {
-    final color = filled ? Colors.white : green;
+    final color = filled ? Colors.white : AppColors.primary;
     return SizedBox(
       height: 68,
       child: ElevatedButton.icon(
@@ -315,7 +387,7 @@ class CustomerDetailScreen extends StatelessWidget {
         ),
         style: ElevatedButton.styleFrom(
           elevation: filled ? 2 : 0,
-          backgroundColor: filled ? green : const Color(0xFFE6F2EE),
+          backgroundColor: filled ? AppColors.primary : AppColors.primarySoft,
           foregroundColor: color,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(18),
@@ -325,60 +397,86 @@ class CustomerDetailScreen extends StatelessWidget {
     );
   }
 
-  Widget _transactionCard() {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 24),
-      decoration: BoxDecoration(
-        color: Colors.white,
+  Widget _history(bool loading, Object? error, List<Transaction> transactions) {
+    if (loading) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 24),
+        child: LoadingView(message: 'Memuat riwayat...'),
+      );
+    }
+    if (error != null) {
+      return ErrorView(
+        title: 'Gagal memuat riwayat',
+        message: error.toString(),
+        onRetry: _reload,
+      );
+    }
+    if (transactions.isEmpty) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 24),
+        child: Center(
+          child: Text(
+            'Belum ada transaksi',
+            style: TextStyle(color: AppColors.muted, fontSize: 16),
+          ),
+        ),
+      );
+    }
+
+    return Column(
+      children: [
+        for (final transaction in transactions) ...[
+          _transactionCard(transaction),
+          const SizedBox(height: 14),
+        ],
+      ],
+    );
+  }
+
+  Widget _transactionCard(Transaction transaction) {
+    return Material(
+      color: AppColors.surface,
+      borderRadius: BorderRadius.circular(22),
+      child: InkWell(
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: const Color(0xFFE6EEEA)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.025),
-            blurRadius: 16,
-            offset: const Offset(0, 5),
+        onTap: () => _openTransaction(transaction),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 24),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: const Color(0xFFE6EEEA)),
           ),
-        ],
-      ),
-      child: Row(
-        children: [
-          const Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'INV-2025-0027',
-                  style: TextStyle(
-                    color: dark,
-                    fontSize: 19,
-                    fontWeight: FontWeight.w700,
-                  ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      transaction.nomor,
+                      style: const TextStyle(
+                        color: AppColors.ink,
+                        fontSize: 19,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      '${formatTanggal(transaction.tanggal)} · ${formatRupiah(transaction.total)}',
+                      style: const TextStyle(
+                        color: AppColors.muted,
+                        fontSize: 16,
+                      ),
+                    ),
+                  ],
                 ),
-                SizedBox(height: 8),
-                Text(
-                  '27 Mei 2025 · Rp318.000',
-                  style: TextStyle(color: muted, fontSize: 16),
-                ),
-              ],
-            ),
-          ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            decoration: BoxDecoration(
-              color: const Color(0xFFFFF0EF),
-              borderRadius: BorderRadius.circular(30),
-            ),
-            child: const Text(
-              'Belum Dibayar',
-              style: TextStyle(
-                color: red,
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
               ),
-            ),
+              const SizedBox(width: 12),
+              StatusBadge(status: transaction.status),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
