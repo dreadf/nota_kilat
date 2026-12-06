@@ -13,7 +13,16 @@ import '../models/transaction_item.dart';
 import '../services/transaction_service.dart';
 
 class CreateTransactionScreen extends StatefulWidget {
-  const CreateTransactionScreen({super.key});
+  const CreateTransactionScreen({
+    super.key,
+    this.customerService = const CustomerService(),
+    this.productService = const ProductService(),
+    this.transactionService = const TransactionService(),
+  });
+
+  final CustomerService customerService;
+  final ProductService productService;
+  final TransactionService transactionService;
 
   @override
   State<CreateTransactionScreen> createState() =>
@@ -21,10 +30,6 @@ class CreateTransactionScreen extends StatefulWidget {
 }
 
 class _CreateTransactionScreenState extends State<CreateTransactionScreen> {
-  static const _customerService = CustomerService();
-  static const _productService = ProductService();
-  static const _transactionService = TransactionService();
-
   final _formKey = GlobalKey<FormState>();
   final _discountController = TextEditingController(text: '0');
   final _dpController = TextEditingController(text: '0');
@@ -52,11 +57,15 @@ class _CreateTransactionScreenState extends State<CreateTransactionScreen> {
   @override
   void initState() {
     super.initState();
+    _discountController.addListener(_refreshAmounts);
+    _dpController.addListener(_refreshAmounts);
     _loadData();
   }
 
   @override
   void dispose() {
+    _discountController.removeListener(_refreshAmounts);
+    _dpController.removeListener(_refreshAmounts);
     _discountController.dispose();
     _dpController.dispose();
     _noteController.dispose();
@@ -66,8 +75,8 @@ class _CreateTransactionScreenState extends State<CreateTransactionScreen> {
   Future<void> _loadData() async {
     try {
       final results = await Future.wait([
-        _customerService.getCustomers(),
-        _productService.getProducts(),
+        widget.customerService.getCustomers(),
+        widget.productService.getProducts(),
       ]);
 
       if (!mounted) return;
@@ -88,14 +97,12 @@ class _CreateTransactionScreenState extends State<CreateTransactionScreen> {
     }
   }
 
-  List<Product> get _selectedProducts => _products
-      .where((product) => (_quantities[product.id] ?? 0) > 0)
-      .toList();
+  List<Product> get _selectedProducts =>
+      _products.where((product) => (_quantities[product.id] ?? 0) > 0).toList();
 
   int get _subtotal => _selectedProducts.fold<int>(
     0,
-    (total, product) =>
-        total + product.harga * (_quantities[product.id] ?? 0),
+    (total, product) => total + product.harga * (_quantities[product.id] ?? 0),
   );
 
   int get _discountValue => MoneyTextField.parse(_discountController.text);
@@ -116,7 +123,20 @@ class _CreateTransactionScreenState extends State<CreateTransactionScreen> {
     value: _discountValue,
   );
 
+  String? get _dpError {
+    if (_dp < 0) return 'DP tidak boleh negatif';
+    if (_discountError == null && _dp > _total) {
+      return 'DP tidak boleh melebihi total transaksi';
+    }
+    return null;
+  }
+
+  void _refreshAmounts() {
+    setState(() {});
+  }
+
   void _changeQuantity(Product product, int change) {
+    if (_saving) return;
     final current = _quantities[product.id] ?? 0;
     final next = (current + change).clamp(0, product.stok);
 
@@ -165,6 +185,7 @@ class _CreateTransactionScreenState extends State<CreateTransactionScreen> {
   }
 
   Future<void> _save() async {
+    if (_saving) return;
     FocusScope.of(context).unfocus();
 
     if (!_formKey.currentState!.validate()) return;
@@ -184,15 +205,15 @@ class _CreateTransactionScreenState extends State<CreateTransactionScreen> {
       return;
     }
 
-    if (_dp < 0 || _dp > _total) {
-      _showMessage('DP tidak boleh melebihi total transaksi');
+    if (_dpError != null) {
+      _showMessage(_dpError!);
       return;
     }
 
     setState(() => _saving = true);
 
     try {
-      await _transactionService.createTransaction(
+      await widget.transactionService.createTransaction(
         customerId: _customerId!,
         items: _selectedProducts
             .map(
@@ -217,11 +238,8 @@ class _CreateTransactionScreenState extends State<CreateTransactionScreen> {
       Navigator.pop(context, true);
     } catch (error) {
       if (!mounted) return;
+      setState(() => _saving = false);
       _showMessage(error.toString());
-    } finally {
-      if (mounted) {
-        setState(() => _saving = false);
-      }
     }
   }
 
@@ -298,6 +316,7 @@ class _CreateTransactionScreenState extends State<CreateTransactionScreen> {
                         child: MoneyTextField(
                           label: 'Nilai Diskon',
                           controller: _discountController,
+                          enabled: !_saving,
                           hint: '0',
                           textInputAction: TextInputAction.done,
                         ),
@@ -317,13 +336,24 @@ class _CreateTransactionScreenState extends State<CreateTransactionScreen> {
                   MoneyTextField(
                     label: 'Uang Muka (DP)',
                     controller: _dpController,
+                    enabled: !_saving,
                     hint: '0',
                     textInputAction: TextInputAction.done,
                   ),
+                  if (_dpError != null) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      _dpError!,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colors.error,
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 16),
                   AppTextField(
                     label: 'Catatan (opsional)',
                     controller: _noteController,
+                    enabled: !_saving,
                     hint: 'Tambahkan catatan transaksi',
                     maxLines: 3,
                     textInputAction: TextInputAction.newline,
@@ -334,7 +364,9 @@ class _CreateTransactionScreenState extends State<CreateTransactionScreen> {
                   PrimaryButton(
                     label: 'Simpan Transaksi',
                     loading: _saving,
-                    onPressed: _save,
+                    onPressed: _discountError != null || _dpError != null
+                        ? null
+                        : _save,
                   ),
                 ],
               ),
@@ -396,12 +428,10 @@ class _CreateTransactionScreenState extends State<CreateTransactionScreen> {
         const SizedBox(height: 6),
         DropdownButtonFormField<DiscountType>(
           initialValue: _discountType,
+          isExpanded: true,
           decoration: _decoration(theme, theme.colorScheme, ''),
           items: const [
-            DropdownMenuItem(
-              value: DiscountType.rupiah,
-              child: Text('Rupiah'),
-            ),
+            DropdownMenuItem(value: DiscountType.rupiah, child: Text('Rupiah')),
             DropdownMenuItem(
               value: DiscountType.percent,
               child: Text('Persen'),
@@ -433,10 +463,7 @@ class _CreateTransactionScreenState extends State<CreateTransactionScreen> {
       hintText: hint.isEmpty ? null : hint,
       filled: true,
       fillColor: colors.surfaceContainer,
-      contentPadding: const EdgeInsets.symmetric(
-        horizontal: 14,
-        vertical: 14,
-      ),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
       border: border,
       enabledBorder: border,
       focusedBorder: OutlineInputBorder(
@@ -580,14 +607,16 @@ class _CreateTransactionScreenState extends State<CreateTransactionScreen> {
           const Divider(height: 24),
           _summaryRow(
             'Total',
-            _currencyFormat.format(_total),
+            _discountError == null ? _currencyFormat.format(_total) : '—',
             theme,
             emphasize: true,
           ),
           const SizedBox(height: 10),
           _summaryRow(
             'Sisa Pembayaran',
-            _currencyFormat.format((_total - _dp).clamp(0, _total)),
+            _discountError == null && _dpError == null
+                ? _currencyFormat.format(_total - _dp)
+                : '—',
             theme,
           ),
         ],
@@ -604,24 +633,30 @@ class _CreateTransactionScreenState extends State<CreateTransactionScreen> {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(
-          label,
-          style: emphasize
-              ? theme.textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
-                )
-              : theme.textTheme.bodyMedium,
+        Expanded(
+          child: Text(
+            label,
+            style: emphasize
+                ? theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  )
+                : theme.textTheme.bodyMedium,
+          ),
         ),
-        Text(
-          value,
-          style: emphasize
-              ? theme.textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  color: theme.colorScheme.primary,
-                )
-              : theme.textTheme.bodyMedium?.copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
+        const SizedBox(width: 12),
+        Flexible(
+          child: Text(
+            value,
+            textAlign: TextAlign.right,
+            style: emphasize
+                ? theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: theme.colorScheme.primary,
+                  )
+                : theme.textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+          ),
         ),
       ],
     );
@@ -637,9 +672,9 @@ class _SectionTitle extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text(
       title,
-      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-        fontWeight: FontWeight.w700,
-      ),
+      style: Theme.of(
+        context,
+      ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
     );
   }
 }
@@ -666,10 +701,7 @@ class _InfoCard extends StatelessWidget {
 }
 
 class _LoadError extends StatelessWidget {
-  const _LoadError({
-    required this.message,
-    required this.onRetry,
-  });
+  const _LoadError({required this.message, required this.onRetry});
 
   final String message;
   final VoidCallback onRetry;
@@ -688,10 +720,7 @@ class _LoadError extends StatelessWidget {
             const SizedBox(height: 12),
             Text(message, textAlign: TextAlign.center),
             const SizedBox(height: 16),
-            OutlinedButton(
-              onPressed: onRetry,
-              child: const Text('Coba lagi'),
-            ),
+            OutlinedButton(onPressed: onRetry, child: const Text('Coba lagi')),
           ],
         ),
       ),
