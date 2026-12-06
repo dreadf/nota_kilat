@@ -27,7 +27,6 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await initializeDateFormatting('id_ID', null);
   await initSupabase();
-  await _checkSupabase();
 
   runApp(
     NotaKilatApp(
@@ -94,14 +93,4 @@ Future<void> main() async {
       },
     ),
   );
-}
-
-/// Cek koneksi Supabase sementara. Hasilnya tampil di console.
-Future<void> _checkSupabase() async {
-  try {
-    final rows = await supabase.from('products').select().limit(1);
-    debugPrint('Supabase OK: tabel products terbaca (${rows.length} baris)');
-  } catch (e) {
-    debugPrint('Supabase GAGAL: $e');
-  }
 }
