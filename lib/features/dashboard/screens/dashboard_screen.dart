@@ -181,7 +181,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Selamat pagi,',
+                                '${_greeting(DateTime.now().hour)},',
                                 style: theme.textTheme.bodyMedium?.copyWith(
                                   color: colors.onPrimary.withValues(alpha: 0.7),
                                 ),
@@ -627,4 +627,12 @@ class _DashboardTransaction {
         total: total,
         paid: total - remaining,
       );
+}
+
+/// Sapaan Dashboard mengikuti jam perangkat.
+String _greeting(int hour) {
+  if (hour >= 4 && hour < 11) return 'Selamat pagi';
+  if (hour >= 11 && hour < 15) return 'Selamat siang';
+  if (hour >= 15 && hour < 18) return 'Selamat sore';
+  return 'Selamat malam';
 }

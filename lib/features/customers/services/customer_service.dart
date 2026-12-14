@@ -1,3 +1,5 @@
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
+
 import '../../../core/services/service_exception.dart';
 import '../../../core/services/supabase_client.dart';
 import '../models/customer.dart';
@@ -54,6 +56,22 @@ class CustomerService {
           .select()
           .single();
       return Customer.fromMap(row);
+    });
+  }
+
+  /// Menghapus pelanggan. Database menolak kalau pelanggan masih punya
+  /// transaksi (`on delete restrict`), supaya nota tetap punya pemiliknya.
+  Future<void> deleteCustomer(String id) {
+    return runSupabase(() async {
+      try {
+        await supabase.from('customers').delete().eq('id', id);
+      } on PostgrestException catch (e) {
+        // 23503 = pelanggaran foreign key.
+        if (e.code != '23503') rethrow;
+        throw const ServiceException(
+          'Pelanggan tidak dapat dihapus karena memiliki transaksi.',
+        );
+      }
     });
   }
 
