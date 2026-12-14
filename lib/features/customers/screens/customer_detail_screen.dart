@@ -2,20 +2,24 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/routing/app_routes.dart';
+import '../../../core/services/service_exception.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../core/widgets/confirm_delete_dialog.dart';
 import '../../../core/widgets/error_view.dart';
 import '../../../core/widgets/loading_view.dart';
 import '../../../core/widgets/status_badge.dart';
 import '../../transactions/models/transaction.dart';
 import '../../transactions/services/transaction_service.dart';
 import '../models/customer.dart';
+import '../services/customer_service.dart';
 
 class CustomerDetailScreen extends StatefulWidget {
   const CustomerDetailScreen({
     super.key,
     required this.customer,
     this.transactionService = const TransactionService(),
+    this.customerService = const CustomerService(),
     this.onBack,
     this.onAddTransaction,
     this.onWhatsApp,
@@ -24,6 +28,7 @@ class CustomerDetailScreen extends StatefulWidget {
 
   final Customer customer;
   final TransactionService transactionService;
+  final CustomerService customerService;
   final VoidCallback? onBack;
   final VoidCallback? onAddTransaction;
   final VoidCallback? onWhatsApp;
@@ -35,6 +40,9 @@ class CustomerDetailScreen extends StatefulWidget {
 
 class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
   late Future<List<Transaction>> _future;
+
+  // Mencegah ketukan ganda dan keluar layar selagi penghapusan berjalan.
+  bool _deleting = false;
 
   Customer get customer => widget.customer;
 
@@ -95,8 +103,41 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
     if (mounted) _reload();
   }
 
+  Future<void> _delete() async {
+    final confirmed = await ConfirmDeleteDialog.show(
+      context,
+      title: 'Hapus Pelanggan?',
+      message:
+          'Pelanggan "${customer.nama}" akan dihapus. '
+          'Tindakan ini tidak dapat dibatalkan.',
+    );
+    if (!confirmed || !mounted || _deleting) return;
+
+    setState(() => _deleting = true);
+    try {
+      await widget.customerService.deleteCustomer(customer.id);
+      if (!mounted) return;
+      _showMessage('Pelanggan dihapus');
+      // `true` membuat daftar pelanggan memuat ulang.
+      Navigator.pop(context, true);
+    } on ServiceException catch (e) {
+      if (!mounted) return;
+      setState(() => _deleting = false);
+      _showMessage(e.message);
+      // Bisa jadi ada transaksi baru, jadi riwayat dimuat ulang.
+      _reload();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    return PopScope(
+      canPop: !_deleting,
+      child: AbsorbPointer(absorbing: _deleting, child: _screen(context)),
+    );
+  }
+
+  Widget _screen(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
       body: SafeArea(
@@ -186,6 +227,13 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
                                 ),
                               ),
                             ),
+                            // Hanya kalau riwayat sudah pasti kosong.
+                            if (!loading &&
+                                error == null &&
+                                transactions.isEmpty) ...[
+                              const SizedBox(height: 16),
+                              _deleteButton(),
+                            ],
                             if (transactions.isNotEmpty) ...[
                               const SizedBox(height: 28),
                               Container(
@@ -217,6 +265,28 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _deleteButton() {
+    return SizedBox(
+      width: double.infinity,
+      height: 68,
+      child: OutlinedButton(
+        onPressed: _deleting ? null : _delete,
+        style: OutlinedButton.styleFrom(
+          foregroundColor: AppColors.danger,
+          side: const BorderSide(color: AppColors.danger),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+          ),
+          backgroundColor: AppColors.surface,
+        ),
+        child: Text(
+          _deleting ? 'Menghapus...' : 'Hapus Pelanggan',
+          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
         ),
       ),
     );
