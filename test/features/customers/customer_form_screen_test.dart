@@ -316,4 +316,24 @@ void main() {
     expect(service.lookups, 0);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('editing a customer that no longer exists does not write', (
+    tester,
+  ) async {
+    final service = _Service();
+    bool? result;
+    await _open(
+      tester,
+      service,
+      customer: _existing,
+      onReturn: (value) => result = value,
+    );
+    await tester.tap(_save);
+    await tester.pumpAndSettle();
+    expect(service.updates, 0);
+    expect(service.creates, 0);
+    expect(find.textContaining('tidak ditemukan'), findsOneWidget);
+    // `true` membuat daftar pelanggan memuat ulang.
+    expect(result, isTrue);
+  });
 }

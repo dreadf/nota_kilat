@@ -28,7 +28,11 @@ class _CustomerListScreenState extends State<CustomerListScreen> {
   }
 
   void _reload() {
-    setState(() => _future = widget.service.getCustomers());
+    // Harus pakai blok {}. Dengan =>, closure mengembalikan Future dan
+    // setState() melempar error sebelum layar sempat digambar ulang.
+    setState(() {
+      _future = widget.service.getCustomers();
+    });
   }
 
   // Rute didaftarkan sebagai MaterialPageRoute<void>, jadi pushNamed tidak

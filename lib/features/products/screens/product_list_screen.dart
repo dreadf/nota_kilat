@@ -30,7 +30,11 @@ class _ProductListScreenState extends State<ProductListScreen> {
   }
 
   void _reload() {
-    setState(() => _future = widget.service.getProducts());
+    // Harus pakai blok {}. Dengan =>, closure mengembalikan Future dan
+    // setState() melempar error sebelum layar sempat digambar ulang.
+    setState(() {
+      _future = widget.service.getProducts();
+    });
   }
 
   /// Membuka layar lain, lalu memuat ulang daftar saat kembali
