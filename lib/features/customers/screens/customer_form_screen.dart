@@ -80,6 +80,19 @@ class _CustomerFormScreenState extends State<CustomerFormScreen> {
       // Selalu periksa data terbaru melalui service (RLS membatasi per akun).
       final customers = await widget.service.getCustomers();
       if (!mounted) return;
+      // Data yang sedang diedit bisa saja sudah dihapus sejak layar dibuka.
+      if (_isEditing && !customers.any((c) => c.id == widget.customer!.id)) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: const Text(CustomerService.notFoundMessage),
+            backgroundColor: AppColors.danger,
+          ),
+        );
+        saved = true;
+        // `true` membuat daftar pelanggan memuat ulang.
+        Navigator.pop(context, true);
+        return;
+      }
       final nameKey = CustomerInput.nameKey(name);
       if (customers.any(
         (customer) =>

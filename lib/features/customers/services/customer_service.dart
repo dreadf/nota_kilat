@@ -9,6 +9,9 @@ import '../models/customer.dart';
 class CustomerService {
   const CustomerService();
 
+  static const notFoundMessage =
+      'Pelanggan tidak ditemukan. Mungkin sudah dihapus.';
+
   /// Mengambil seluruh data pelanggan, urut nama.
   Future<List<Customer>> getCustomers() {
     return runSupabase(() async {
@@ -54,7 +57,10 @@ class CustomerService {
           })
           .eq('id', id)
           .select()
-          .single();
+          .maybeSingle();
+      // Tidak ada baris yang cocok. Dengan single(), pesannya teknis:
+      // "Cannot coerce the result to a single JSON object".
+      if (row == null) throw const ServiceException(notFoundMessage);
       return Customer.fromMap(row);
     });
   }
