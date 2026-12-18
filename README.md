@@ -3,9 +3,14 @@
 Aplikasi pencatat pesanan, tagihan, DP, dan pelunasan untuk reseller dan usaha kecil (UMKM).
 Tugas Kelompok 7, Teknologi Berkembang 2026/2027
 
-## Anggota
-Crystal Reinheart, Raid Orlando Azurae, Nail Ayyasy, Syahdu Szenovera Maharani,
-Muhammad Izzan Aquilla, Rizqullah Arsyad, Miftahul Arifin Sofyan
+## Anggota & Akun Github
+1. Rizqullah Arsyad - 5026241013 - rizqullaharsyad
+2. Syahdu Szenovera Maharani - 5026241038 - raramhrn
+3. Crystal Reinheart - 5026241055 - Kyixal
+4. Raid Orlando Azurae - 5026241063 - dreadf
+5. Muhammad Izzan Aquilla - 5026241069 - izzan069
+6. Miftahul Arifin Sofyan - 5026241162 - MiftahArifin22
+7. Nail Ayyasy - 5026241189 - Nail-cod
 
 ## Cara menjalankan
 1. Install Git dan Flutter (versi 3.38.10 atau lebih baru), cek dengan `flutter doctor`
